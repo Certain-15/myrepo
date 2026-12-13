@@ -19,6 +19,11 @@ EMAIL_ALREADY_EXISTS = (
     "A user with this email already exists (emails are not case-sensitive)."
 )
 EMAIL_BELONGS_TO_DELETED_USER = "A deleted user already has this email - restore that user instead of creating a new one."
+USER_NOT_FOUND = "User not found."
+COMPANY_NOT_FOUND = "Company not found."
+STORE_NOT_FOUND = "Store not found."
+RACK_NOT_FOUND = "Rack not found."
+TASK_NOT_FOUND = "Task not found."
 
 FILE_UPLOAD_LIMIT = "File exceeds the maximum allowed upload size (50 MB)."
 UNSUPPORTED_FILE_TYPE = "Unsupported file type. Upload a .csv or .xlsx file."

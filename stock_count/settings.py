@@ -13,7 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 from dotenv import load_dotenv
 import os
-
+import datetime
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -49,6 +49,10 @@ INSTALLED_APPS = [
     'task',
     'reporting',
     'reconcile',
+
+    "rest_framework",
+    "rest_framework_simplejwt",
+    "drf_yasg",
 ]
 
 MIDDLEWARE = [
@@ -142,3 +146,39 @@ MAILERS = {
 }
 
 
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "base.base_authentication.JWTCustomAuthentication",
+    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_FILTER_BACKENDS": (
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+    ),
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+    # Every exception — ours or DRF/Django's own — comes out through the same
+    # {"status": {code, message}, "data"} envelope as a successful response.
+    "EXCEPTION_HANDLER": "stock_count.handle_exceptions.custom_exception_handler",
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": datetime.timedelta(
+        days=int(os.getenv("ACCESS_TOKEN_LIFETIME", "1"))
+    ),
+    "REFRESH_TOKEN_LIFETIME": datetime.timedelta(
+        days=int(os.getenv("REFRESH_TOKEN_LIFETIME", "7"))
+    ),
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": SECRET_KEY,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+SWAGGER_SETTINGS = {
+    "SECURITY_DEFINITIONS": {
+        "Bearer": {"type": "apiKey", "name": "Authorization", "in": "header"}
+    },
+    "USE_SESSION_AUTH": False,
+}
+SWAGGER_TITLE = " Stock Count Reporting Platform API"
+SWAGGER_DESCRIPTION = "Stock Count Reporting Platform"
