@@ -1,6 +1,6 @@
 import errno
 import io
-import logging
+
 import mimetypes
 import os
 
@@ -12,9 +12,7 @@ from rest_framework import status
 from base.pdf_export import pdf_from_file
 from base.utils import CustomException, download_filename
 from base.xlsx_export import csv_from_xlsx, xlsx_from_csv, xlsx_without_columns
-from strings import STORED_FILE_MISSING
-
-logger = logging.getLogger(__name__)
+from base.strings import STORED_FILE_MISSING
 
 PDF_CONTENT_TYPE = "application/pdf"
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -43,6 +41,15 @@ FILE_FORMAT_PARAMETER = openapi.Parameter(
     "named 'format' — that query key is reserved by DRF's content-negotiation "
     "suffix system and would 404 before reaching the view (same reason as GET "
     "/samples/download/).",
+)
+RACK_DOWNLOAD_STORE_PARAMETER = openapi.Parameter(
+    "store",
+    openapi.IN_QUERY,
+    type=openapi.TYPE_STRING,
+    format=openapi.FORMAT_UUID,
+    required=True,
+    description="The store whose racks to download — the same ?store= as "
+    "GET /company/racks/.",
 )
 
 
@@ -75,14 +82,7 @@ def _open_source(open_file, source_name, report_type):
     except OSError as exc:
         if not isinstance(exc, FileNotFoundError) and exc.errno != errno.ENOENT:
             raise
-        logger.error(
-            "Stored file missing from storage",
-            extra={
-                "stored_file": source_name,
-                "storage_path": exc.filename,
-                "report_type": report_type,
-            },
-        )
+
         raise CustomException(
             STORED_FILE_MISSING, status_code=status.HTTP_404_NOT_FOUND
         ) from exc

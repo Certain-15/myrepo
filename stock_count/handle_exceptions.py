@@ -79,7 +79,7 @@ def custom_exception_handler(exc, context):
         message = (
             str(exc.detail)
             if isinstance(exc, NotFound) and exc.detail
-            else str(exc) or "The requested resource was not found."
+            else "The requested resource was not found."
         )
 
     if isinstance(exc, MethodNotAllowed):

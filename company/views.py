@@ -1,95 +1,44 @@
-from io import BytesIO
-
-from drf_yasg import openapi
-from drf_yasg.utils import swagger_auto_schema
-from rest_framework import status
-from rest_framework.parsers import FormParser, MultiPartParser
-
-from base.base_serializers import UUIDListSerializer
-from base.base_views import CustomAPIView
-from base.file_downloads import FILE_FORMAT_PARAMETER, file_download_response
-from base.strings import (
-    CREATE_SUCCESS,
-    DELETE_SUCCESS,
-    RACKS_RESTORED,
-    RACKS_UPLOADED,
-    RESTORE_SUCCESS,
-    UPDATE_SUCCESS,
-)
-from base.utils import paginated_response, success_response
+from drf_yasg.utils import swagger_auto_schema, no_body
+from base.views import ScopedAPIView, CustomAPIView
+from rest_framework.parsers import MultiPartParser, FormParser
+from base.utils import success_response, paginated_response, bulk_upload_response
 from company.permissions import (
     CompanyViewPermissions,
     CompanyWritePermissions,
-    RackViewPermissions,
-    RackWritePermissions,
     StoreViewPermissions,
     StoreWritePermissions,
+    RackViewPermissions,
+    RackWritePermissions,
 )
+from io import BytesIO
 from company.serializers import (
-    BulkCountResponseSerializer,
-    BulkUploadFileSerializer,
-    CompanyCreateSerializer,
-    CompanyListQuerySerializer,
     CompanySerializer,
+    CompanyCreateSerializer,
     CompanyUpdateSerializer,
-    RackBulkUploadFileSerializer,
-    RackCreateSerializer,
-    RackDownloadQuerySerializer,
-    RackListQuerySerializer,
-    RackSerializer,
-    RackUpdateSerializer,
-    StoreBulkUploadFileSerializer,
+    CompanyListQuerySerializer,
+    BulkUploadFileSerializer,
     StoreCreateSerializer,
     StoreListQuerySerializer,
     StoreSerializer,
     StoreUpdateSerializer,
+    RackSerializer,
+    RackListQuerySerializer,
+    RackCreateSerializer,
+    RackUpdateSerializer,
+    RackDownloadQuerySerializer,
 )
+
+from base.serializers import UUIDListSerializer, BulkCountResponseSerializer
 from company.services import CompanyService
-
-RACK_DOWNLOAD_STORE_PARAMETER = openapi.Parameter(
-    "store",
-    openapi.IN_QUERY,
-    type=openapi.TYPE_STRING,
-    format=openapi.FORMAT_UUID,
-    required=True,
-    description="The store whose racks to download — the same ?store= as GET /company/racks/.",
-)
+from base.file_downloads import file_download_response
+from base.strings import CREATE_SUCCESS, DELETE_SUCCESS, UPDATE_SUCCESS, RESTORE_SUCCESS
+from rest_framework import status
+from base.file_downloads import FILE_FORMAT_PARAMETER, RACK_DOWNLOAD_STORE_PARAMETER
 
 
-class _RoleScopedAPIView(CustomAPIView):
-    """Apply read permissions on GET and write permissions on mutating methods."""
+class CompanyListCreateView(ScopedAPIView):
+    """Handle Company list and create views."""
 
-    view_permissions = ()
-    write_permissions = ()
-
-    def get_permissions(self):
-        perms = (
-            self.view_permissions
-            if self.request.method == "GET"
-            else self.write_permissions
-        )
-        return [p() for p in perms]
-
-
-def _bulk_upload_response(created, skipped, serializer_class, restored=None):
-    data = {
-        "created_count": len(created),
-        "skipped_count": len(skipped),
-        "created": serializer_class(created, many=True).data,
-        "skipped": skipped,
-    }
-    message = RACKS_UPLOADED.format(created=len(created), skipped=len(skipped))
-    if restored is not None:
-        data["restored_count"] = restored
-        if restored:
-            message = f"{message} {RACKS_RESTORED.format(restored=restored)}"
-    return success_response(data=data, message=message)
-
-
-# ---- Company ----
-
-
-class CompanyListCreateView(_RoleScopedAPIView):
     view_permissions = CompanyViewPermissions
     write_permissions = CompanyWritePermissions
 
@@ -98,17 +47,24 @@ class CompanyListCreateView(_RoleScopedAPIView):
         responses={200: CompanySerializer(many=True)},
     )
     def get(self, request):
+        "Get the list of available companies."
         query = CompanyListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
         companies = CompanyService.list_companies(request.user, query.validated_data)
-        return paginated_response(companies, request, CompanySerializer, view=self)
+        return paginated_response(
+            companies,
+            request,
+            CompanySerializer,
+            view=self,
+            message="Company data fetched successfully.",
+        )
 
     @swagger_auto_schema(
-        request_body=CompanyCreateSerializer,
-        responses={201: CompanySerializer},
+        request_body=CompanyCreateSerializer, responses={201: CompanySerializer}
     )
     def post(self, request):
+        """Create a new company record."""
         serializer = CompanyCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -120,20 +76,25 @@ class CompanyListCreateView(_RoleScopedAPIView):
         )
 
 
-class CompanyDetailView(_RoleScopedAPIView):
+class CompanyDetailView(ScopedAPIView):
+    """Handle Company get, patch and soft-delete views."""
+
     view_permissions = CompanyViewPermissions
     write_permissions = CompanyWritePermissions
 
     @swagger_auto_schema(responses={200: CompanySerializer})
     def get(self, request, pk):
+        """Used to get the company by id."""
         company = CompanyService.get_company(request.user, pk)
-        return success_response(data=CompanySerializer(company).data)
+        return success_response(
+            data=CompanySerializer(company).data, message="Company data fetch."
+        )
 
     @swagger_auto_schema(
-        request_body=CompanyUpdateSerializer,
-        responses={200: CompanySerializer},
+        request_body=CompanyUpdateSerializer, responses={200: CompanySerializer}
     )
     def patch(self, request, pk):
+        """Used to update the company by id."""
         serializer = CompanyUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -142,17 +103,20 @@ class CompanyDetailView(_RoleScopedAPIView):
             data=CompanySerializer(company).data, message=UPDATE_SUCCESS
         )
 
-    @swagger_auto_schema(responses={200: "Deleted"})
+    @swagger_auto_schema(request_body=no_body, responses={200: DELETE_SUCCESS})
     def delete(self, request, pk):
+        """Used for soft-delete the company by id."""
         CompanyService.delete_company(pk)
         return success_response(message=DELETE_SUCCESS)
 
 
 class CompanyRestoreView(CustomAPIView):
+    """Handle Company restore operation by uuid."""
+
     permission_classes = CompanyWritePermissions
 
     @swagger_auto_schema(
-        request_body=openapi.Schema(type=openapi.TYPE_OBJECT, properties={}),
+        request_body=no_body,
         responses={200: CompanySerializer},
     )
     def post(self, request, pk):
@@ -162,27 +126,13 @@ class CompanyRestoreView(CustomAPIView):
         )
 
 
-class CompanyBulkDeleteView(CustomAPIView):
-    permission_classes = CompanyWritePermissions
-
-    @swagger_auto_schema(
-        request_body=UUIDListSerializer,
-        responses={200: BulkCountResponseSerializer},
-    )
-    def post(self, request):
-        serializer = UUIDListSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        count = CompanyService.bulk_delete_companies(serializer.validated_data["ids"])
-        return success_response(data={"count": count}, message=DELETE_SUCCESS)
-
-
 class CompanyBulkRestoreView(CustomAPIView):
+    """Handle Company bulk restore operation."""
+
     permission_classes = CompanyWritePermissions
 
     @swagger_auto_schema(
-        request_body=UUIDListSerializer,
-        responses={200: BulkCountResponseSerializer},
+        request_body=UUIDListSerializer, responses={200: BulkCountResponseSerializer}
     )
     def post(self, request):
         serializer = UUIDListSerializer(data=request.data)
@@ -192,7 +142,25 @@ class CompanyBulkRestoreView(CustomAPIView):
         return success_response(data={"count": count}, message=RESTORE_SUCCESS)
 
 
+class CompanyBulkDeleteView(CustomAPIView):
+    """Handle Company bulk soft-delete operation."""
+
+    permission_classes = CompanyWritePermissions
+
+    @swagger_auto_schema(
+        request_body=UUIDListSerializer, responses={200: BulkCountResponseSerializer}
+    )
+    def post(self, request):
+        serializer = UUIDListSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        count = CompanyService.bulk_delete_companies(serializer.validated_data["ids"])
+        return success_response(data={"count": count}, message=DELETE_SUCCESS)
+
+
 class CompanyBulkUploadView(CustomAPIView):
+    """Handle Company bulk upload operation."""
+
     permission_classes = CompanyWritePermissions
     parser_classes = (MultiPartParser, FormParser)
 
@@ -207,13 +175,12 @@ class CompanyBulkUploadView(CustomAPIView):
         created, skipped = CompanyService.bulk_upload_companies(
             serializer.validated_data["file"]
         )
-        return _bulk_upload_response(created, skipped, CompanySerializer)
+        return bulk_upload_response(created, skipped, CompanySerializer)
 
 
-# ---- Store ----
+class StoreListCreateView(ScopedAPIView):
+    """Handle Store list and create views."""
 
-
-class StoreListCreateView(_RoleScopedAPIView):
     view_permissions = StoreViewPermissions
     write_permissions = StoreWritePermissions
 
@@ -222,17 +189,24 @@ class StoreListCreateView(_RoleScopedAPIView):
         responses={200: StoreSerializer(many=True)},
     )
     def get(self, request):
+        """Get available store list."""
         query = StoreListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
         stores = CompanyService.list_stores(request.user, query.validated_data)
-        return paginated_response(stores, request, StoreSerializer, view=self)
+        return paginated_response(
+            stores,
+            request,
+            StoreSerializer,
+            view=self,
+            message="Stores data fetched successfully.",
+        )
 
     @swagger_auto_schema(
-        request_body=StoreCreateSerializer,
-        responses={201: StoreSerializer},
+        request_body=StoreCreateSerializer, responses={201: StoreSerializer}
     )
     def post(self, request):
+        "Create a new store."
         serializer = StoreCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -244,20 +218,26 @@ class StoreListCreateView(_RoleScopedAPIView):
         )
 
 
-class StoreDetailView(_RoleScopedAPIView):
-    view_permissions = StoreViewPermissions
-    write_permissions = StoreWritePermissions
+class StoreDetailView(ScopedAPIView):
+    """Handle Store get, patch and soft-delete views."""
+
+    view_permissions = CompanyViewPermissions
+    write_permissions = CompanyWritePermissions
 
     @swagger_auto_schema(responses={200: StoreSerializer})
     def get(self, request, pk):
+        """Used to get the store by id."""
         store = CompanyService.get_store(request.user, pk)
-        return success_response(data=StoreSerializer(store).data)
+        return success_response(
+            data=StoreSerializer(store).data, message="Company data fetch."
+        )
 
     @swagger_auto_schema(
-        request_body=StoreUpdateSerializer,
-        responses={200: StoreSerializer},
+        request_body=StoreUpdateSerializer, responses={200: StoreSerializer}
     )
     def patch(self, request, pk):
+        """Used to update the store by id."""
+
         serializer = StoreUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -266,79 +246,16 @@ class StoreDetailView(_RoleScopedAPIView):
             data=StoreSerializer(store).data, message=UPDATE_SUCCESS
         )
 
-    @swagger_auto_schema(responses={200: "Deleted"})
+    @swagger_auto_schema(request_body=no_body, responses={200: DELETE_SUCCESS})
     def delete(self, request, pk):
+        """Used to soft-delete the store by id."""
         CompanyService.delete_store(pk)
         return success_response(message=DELETE_SUCCESS)
 
 
-class StoreRestoreView(CustomAPIView):
-    permission_classes = StoreWritePermissions
+class RackListCreateView(ScopedAPIView):
+    """Handle Rack list and create views."""
 
-    @swagger_auto_schema(
-        request_body=openapi.Schema(type=openapi.TYPE_OBJECT, properties={}),
-        responses={200: StoreSerializer},
-    )
-    def post(self, request, pk):
-        store = CompanyService.restore_store(pk)
-        return success_response(
-            data=StoreSerializer(store).data, message=RESTORE_SUCCESS
-        )
-
-
-class StoreBulkDeleteView(CustomAPIView):
-    permission_classes = StoreWritePermissions
-
-    @swagger_auto_schema(
-        request_body=UUIDListSerializer,
-        responses={200: BulkCountResponseSerializer},
-    )
-    def post(self, request):
-        serializer = UUIDListSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        count = CompanyService.bulk_delete_stores(serializer.validated_data["ids"])
-        return success_response(data={"count": count}, message=DELETE_SUCCESS)
-
-
-class StoreBulkRestoreView(CustomAPIView):
-    permission_classes = StoreWritePermissions
-
-    @swagger_auto_schema(
-        request_body=UUIDListSerializer,
-        responses={200: BulkCountResponseSerializer},
-    )
-    def post(self, request):
-        serializer = UUIDListSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        count = CompanyService.bulk_restore_stores(serializer.validated_data["ids"])
-        return success_response(data={"count": count}, message=RESTORE_SUCCESS)
-
-
-class StoreBulkUploadView(CustomAPIView):
-    permission_classes = StoreWritePermissions
-    parser_classes = (MultiPartParser, FormParser)
-
-    @swagger_auto_schema(
-        request_body=StoreBulkUploadFileSerializer,
-        responses={200: StoreSerializer(many=True)},
-    )
-    def post(self, request):
-        serializer = StoreBulkUploadFileSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        created, skipped = CompanyService.bulk_upload_stores(
-            serializer.validated_data["file"],
-            serializer.validated_data["company_id"],
-        )
-        return _bulk_upload_response(created, skipped, StoreSerializer)
-
-
-# ---- Rack ----
-
-
-class RackListCreateView(_RoleScopedAPIView):
     view_permissions = RackViewPermissions
     write_permissions = RackWritePermissions
 
@@ -347,17 +264,24 @@ class RackListCreateView(_RoleScopedAPIView):
         responses={200: RackSerializer(many=True)},
     )
     def get(self, request):
+        """Get the list of racks available."""
         query = RackListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
         racks = CompanyService.list_racks(request.user, query.validated_data)
-        return paginated_response(racks, request, RackSerializer, view=self)
+        return paginated_response(
+            racks,
+            request,
+            RackSerializer,
+            view=self,
+            message="Racks data fetched successfully.",
+        )
 
     @swagger_auto_schema(
-        request_body=RackCreateSerializer,
-        responses={201: RackSerializer},
+        request_body=RackCreateSerializer, responses={201: RackSerializer}
     )
     def post(self, request):
+        """Create a new rack."""
         serializer = RackCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -369,104 +293,47 @@ class RackListCreateView(_RoleScopedAPIView):
         )
 
 
-class RackDetailView(_RoleScopedAPIView):
+class RackDetailView(ScopedAPIView):
+    """Handle Rack get, patch and soft-delete views."""
+
     view_permissions = RackViewPermissions
     write_permissions = RackWritePermissions
 
     @swagger_auto_schema(responses={200: RackSerializer})
     def get(self, request, pk):
+        """Used to get the rack by id."""
         rack = CompanyService.get_rack(request.user, pk)
-        return success_response(data=RackSerializer(rack).data)
+        return success_response(
+            data=RackSerializer(rack).data, message="Rack data fetch."
+        )
 
     @swagger_auto_schema(
-        request_body=RackUpdateSerializer,
-        responses={200: RackSerializer},
+        request_body=RackUpdateSerializer, responses={200: RackSerializer}
     )
     def patch(self, request, pk):
+        """Used to update the rack by id."""
         serializer = RackUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         rack = CompanyService.update_rack(pk, serializer.validated_data)
-        return success_response(
-            data=RackSerializer(rack).data, message=UPDATE_SUCCESS
-        )
+        return success_response(data=RackSerializer(rack).data, message=UPDATE_SUCCESS)
 
-    @swagger_auto_schema(responses={200: "Deleted"})
+    @swagger_auto_schema(request_body=no_body, responses={200: DELETE_SUCCESS})
     def delete(self, request, pk):
+        """Used to soft-delete the rack by id."""
         CompanyService.delete_rack(pk)
         return success_response(message=DELETE_SUCCESS)
 
 
-class RackRestoreView(CustomAPIView):
-    permission_classes = RackWritePermissions
-
-    @swagger_auto_schema(
-        request_body=openapi.Schema(type=openapi.TYPE_OBJECT, properties={}),
-        responses={200: RackSerializer},
-    )
-    def post(self, request, pk):
-        rack = CompanyService.restore_rack(pk)
-        return success_response(
-            data=RackSerializer(rack).data, message=RESTORE_SUCCESS
-        )
-
-
-class RackBulkDeleteView(CustomAPIView):
-    permission_classes = RackWritePermissions
-
-    @swagger_auto_schema(
-        request_body=UUIDListSerializer,
-        responses={200: BulkCountResponseSerializer},
-    )
-    def post(self, request):
-        serializer = UUIDListSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        count = CompanyService.bulk_delete_racks(serializer.validated_data["ids"])
-        return success_response(data={"count": count}, message=DELETE_SUCCESS)
-
-
-class RackBulkRestoreView(CustomAPIView):
-    permission_classes = RackWritePermissions
-
-    @swagger_auto_schema(
-        request_body=UUIDListSerializer,
-        responses={200: BulkCountResponseSerializer},
-    )
-    def post(self, request):
-        serializer = UUIDListSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        count = CompanyService.bulk_restore_racks(serializer.validated_data["ids"])
-        return success_response(data={"count": count}, message=RESTORE_SUCCESS)
-
-
-class RackBulkUploadView(CustomAPIView):
-    permission_classes = RackWritePermissions
-    parser_classes = (MultiPartParser, FormParser)
-
-    @swagger_auto_schema(
-        request_body=RackBulkUploadFileSerializer,
-        responses={200: RackSerializer(many=True)},
-    )
-    def post(self, request):
-        serializer = RackBulkUploadFileSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        created, skipped, restored = CompanyService.bulk_upload_racks(
-            serializer.validated_data["file"],
-            serializer.validated_data["store_id"],
-        )
-        return _bulk_upload_response(created, skipped, RackSerializer, restored)
-
-
 class RackDownloadView(CustomAPIView):
+    """Download the rack records."""
+
     permission_classes = RackViewPermissions
 
     @swagger_auto_schema(
         manual_parameters=[RACK_DOWNLOAD_STORE_PARAMETER, FILE_FORMAT_PARAMETER],
         responses={
-            200: "The store's racks as .csv/.xlsx/.pdf.",
+            200: "The store's racks as .csv/.pdf/.xlsx.",
             404: "Store not found or not visible to you.",
         },
     )
@@ -474,7 +341,7 @@ class RackDownloadView(CustomAPIView):
         query = RackDownloadQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
-        store, rows = CompanyService.get_racks_download_data(
+        store, rows = CompanyService.get_racks_download(
             request.user, query.validated_data
         )
         return file_download_response(

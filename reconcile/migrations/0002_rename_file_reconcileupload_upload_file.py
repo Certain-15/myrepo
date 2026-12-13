@@ -6,13 +6,13 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('reconcile', '0001_initial'),
+        ("reconcile", "0001_initial"),
     ]
 
     operations = [
         migrations.RenameField(
-            model_name='reconcileupload',
-            old_name='file',
-            new_name='upload_file',
+            model_name="reconcileupload",
+            old_name="file",
+            new_name="upload_file",
         ),
     ]

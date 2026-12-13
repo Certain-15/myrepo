@@ -1,81 +1,66 @@
 from rest_framework import serializers
-
 from user.choices import RoleType
+from user.models import CustomUser
+from user.services import UserService
 
 
-class LoginSerializer(serializers.Serializer):
-    """Request payload for user login."""
-
-    email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
-
-
-class BaseUserSerializer(serializers.Serializer):
-    """Shared user fields reused across response, create, and update serializers."""
-
-    email = serializers.EmailField(
-        max_length=254,
-        help_text="The user's email address — used to log in. Not case-sensitive; stored lowercase.",
-    )
-    first_name = serializers.CharField(
-        max_length=50, required=False, allow_blank=True, allow_null=True
-    )
-    last_name = serializers.CharField(
-        max_length=50, required=False, allow_blank=True, allow_null=True
-    )
-    role = serializers.ChoiceField(choices=RoleType.get_choices())
-
-
-class UserSerializer(BaseUserSerializer):
-    """Response representation for a user account."""
+class UserSerializer(serializers.Serializer):
+    """Used for the user account detail."""
 
     id = serializers.UUIDField(read_only=True)
+    email = serializers.EmailField(read_only=True)
+    first_name = serializers.CharField(read_only=True)
+    last_name = serializers.CharField(read_only=True)
+    role = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     date_joined = serializers.DateTimeField(read_only=True)
 
 
-class LoginResponseSerializer(serializers.Serializer):
-    """Response payload for a successful login."""
+class LoginSerializer(serializers.Serializer):
+    """Used to validate user's login request."""
 
-    access = serializers.CharField(read_only=True)
-    refresh = serializers.CharField(read_only=True)
-    user = UserSerializer(read_only=True)
+    email = serializers.EmailField()
+    password = serializers.CharField(
+        write_only=True,
+        style={"input_type": "password"},
+    )
+
+
+class BaseUserSerializer(serializers.Serializer):
+    """Used as a base user serializer."""
+
+    first_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
+
+    def validate_email(self, value):
+        email = CustomUser.objects.normalize_email(value)
+        message = UserService.email_clash_message(
+            email, exclude_pk=getattr(self.instance, "pk", None)
+        )
+        if message:
+            raise serializers.ValidationError(message)
+        return email
 
 
 class UserCreateSerializer(BaseUserSerializer):
-    """Request payload for creating a new user."""
+    """Used to validate the fields for user creation."""
 
-    password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    email = serializers.EmailField(max_length=254, required=True)
+    password = serializers.CharField(write_only=True, required=True)
+    role = serializers.ChoiceField(choices=RoleType.get_choices())
 
 
 class UserUpdateSerializer(BaseUserSerializer):
-    """Request payload for partially updating an existing user."""
+    """Used to validate the user update fields."""
 
+    email = serializers.EmailField(max_length=254, required=False)
+    password = serializers.CharField(write_only=True, required=False)
+    role = serializers.ChoiceField(choices=RoleType.get_choices(), required=False)
     is_active = serializers.BooleanField(required=False)
-    password = serializers.CharField(
-        write_only=True, required=False, style={"input_type": "password"}
-    )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["email"].required = False
-        self.fields["role"].required = False
-
-
-class UserBulkIdsSerializer(serializers.Serializer):
-    """Request payload for bulk user delete/restore actions."""
-
-    ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
-
-
-class UserBulkCountResponseSerializer(serializers.Serializer):
-    """Response payload for bulk user actions."""
-
-    count = serializers.IntegerField(read_only=True)
 
 
 class UserListQuerySerializer(serializers.Serializer):
-    """Query parameters for filtering and paginating the user list."""
+    """Used for filtering and paginated the user list."""
 
     search = serializers.CharField(required=False, allow_blank=True)
     role = serializers.ChoiceField(
@@ -84,10 +69,10 @@ class UserListQuerySerializer(serializers.Serializer):
     page = serializers.IntegerField(required=False, min_value=1)
 
 
-class PaginatedUserListResponseSerializer(serializers.Serializer):
-    """Paginated response payload for the user list."""
+class PaginatedUserResponseSerializer(serializers.Serializer):
+    """Paginated response for user list."""
 
     count = serializers.IntegerField(read_only=True)
-    next = serializers.URLField(read_only=True, allow_null=True)
-    previous = serializers.URLField(read_only=True, allow_null=True)
+    next = serializers.URLField(read_only=True, allow_blank=True)
+    previous = serializers.URLField(read_only=True, allow_blank=True)
     results = UserSerializer(many=True, read_only=True)

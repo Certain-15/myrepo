@@ -1,5 +1,6 @@
 from base.choices import ChoiceEnum
 
+
 class ScanUploadMode(ChoiceEnum):
     """How a scan upload behaves when a rack already has scan data.
 
@@ -9,6 +10,7 @@ class ScanUploadMode(ChoiceEnum):
 
     append = ("append", "Append")
     replace = ("replace", "Replace")
+
 
 class ScanUploadValidationStatus(ChoiceEnum):
     """Whether a ScanUpload's barcodes have been checked against the task's

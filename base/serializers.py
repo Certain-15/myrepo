@@ -1,10 +1,17 @@
 from rest_framework import serializers
-
 from base.upload_handlers import handle_upload_file_type, handle_upload_size_limit
 
 
 class UUIDListSerializer(serializers.Serializer):
+    """Request serializer for bulk actions."""
+
     ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
+
+
+class BulkCountResponseSerializer(serializers.Serializer):
+    """Response serializer for bulk actions."""
+
+    count = serializers.IntegerField(read_only=True)
 
 
 class UploadFileField(serializers.FileField):

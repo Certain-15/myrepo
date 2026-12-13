@@ -3,11 +3,11 @@ from django.urls import path
 from user.views import (
     LoginView,
     LogoutView,
-    UserBulkDeleteView,
-    UserBulkRestoreView,
-    UserDetailView,
     UserListCreateView,
+    UserDetailView,
     UserRestoreView,
+    UserBulkRestoreView,
+    UserBulkDeleteView,
 )
 
 urlpatterns = [

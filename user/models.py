@@ -8,7 +8,6 @@ from user.choices import RoleType
 from base.strings import EMAIL_ALREADY_EXISTS
 
 
-
 class CustomUser(AbstractUser, BaseModel):
     """A login account — Admin, Manager, or Supervisor per RAS-496. Extends
     Django's AbstractUser for the built-in auth/permissions machinery, with
@@ -38,9 +37,7 @@ class CustomUser(AbstractUser, BaseModel):
         max_length=20,
         choices=RoleType.get_choices(),
         verbose_name=_("Role"),
-        help_text=_(
-            "Admin, Manager, or Supervisor — the only real dashboard roles."
-        ),
+        help_text=_("Admin, Manager, or Supervisor — the only real dashboard roles."),
     )
 
     USERNAME_FIELD = "email"

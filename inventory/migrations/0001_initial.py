@@ -12,99 +12,500 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('task', '0001_initial'),
+        ("task", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='InventoryUpload',
+            name="InventoryUpload",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='Unique identifier, generated automatically.', primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, help_text='When this record was created.', verbose_name='Created At')),
-                ('modified_at', models.DateTimeField(auto_now=True, help_text='When this record was last modified.', verbose_name='Modified At')),
-                ('is_deleted', models.BooleanField(default=False, help_text='Soft-delete flag — deleted records are excluded from the default manager.', verbose_name='Is Deleted')),
-                ('deleted_at', models.DateTimeField(blank=True, help_text='When this record was soft-deleted, if it has been.', null=True, verbose_name='Deleted At')),
-                ('restored_at', models.DateTimeField(blank=True, help_text='When this record was last restored from a soft delete, if ever.', null=True, verbose_name='Restored At')),
-                ('upload_file', models.FileField(help_text='The uploaded .csv or .xlsx inventory (Book Stock) file.', upload_to=base.upload_handlers.handle_book_upload, verbose_name='File')),
-                ('item_columns', models.JSONField(blank=True, default=list, help_text='The file\'s own descriptive columns, in file order, as [{"header": <the file\'s header>, "field": <InventoryRecord field it was read into, or null>}] — what ilevery item-level report shows next to the Item Number, under the fe\'s own headers (a client\'s DIVISION/SECTION/DEPARTMENT/STYLE CODE/... as much as the team\'s Material Description/Cat/Cat Desc). A null field means the value is in InventoryRecord.attributes. Empty for an upload made before this existed: the reports then show Material Description, Cat and Cat Desc.', verbose_name='Item Columns')),
-                ('task', models.ForeignKey(help_text='The task this inventory file was uploaded for.', on_delete=django.db.models.deletion.CASCADE, related_name='inventory_uploads', to='task.task', verbose_name='Task')),
-                ('uploaded_by', models.ForeignKey(help_text='The manager (or admin) who uploaded this file.', null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL, verbose_name='Uploaded By')),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        help_text="Unique identifier, generated automatically.",
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True,
+                        help_text="When this record was created.",
+                        verbose_name="Created At",
+                    ),
+                ),
+                (
+                    "modified_at",
+                    models.DateTimeField(
+                        auto_now=True,
+                        help_text="When this record was last modified.",
+                        verbose_name="Modified At",
+                    ),
+                ),
+                (
+                    "is_deleted",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Soft-delete flag — deleted records are excluded from the default manager.",
+                        verbose_name="Is Deleted",
+                    ),
+                ),
+                (
+                    "deleted_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was soft-deleted, if it has been.",
+                        null=True,
+                        verbose_name="Deleted At",
+                    ),
+                ),
+                (
+                    "restored_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was last restored from a soft delete, if ever.",
+                        null=True,
+                        verbose_name="Restored At",
+                    ),
+                ),
+                (
+                    "upload_file",
+                    models.FileField(
+                        help_text="The uploaded .csv or .xlsx inventory (Book Stock) file.",
+                        upload_to=base.upload_handlers.handle_book_upload,
+                        verbose_name="File",
+                    ),
+                ),
+                (
+                    "item_columns",
+                    models.JSONField(
+                        blank=True,
+                        default=list,
+                        help_text="The file's own descriptive columns, in file order, as [{\"header\": <the file's header>, \"field\": <InventoryRecord field it was read into, or null>}] — what ilevery item-level report shows next to the Item Number, under the fe's own headers (a client's DIVISION/SECTION/DEPARTMENT/STYLE CODE/... as much as the team's Material Description/Cat/Cat Desc). A null field means the value is in InventoryRecord.attributes. Empty for an upload made before this existed: the reports then show Material Description, Cat and Cat Desc.",
+                        verbose_name="Item Columns",
+                    ),
+                ),
+                (
+                    "task",
+                    models.ForeignKey(
+                        help_text="The task this inventory file was uploaded for.",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="inventory_uploads",
+                        to="task.task",
+                        verbose_name="Task",
+                    ),
+                ),
+                (
+                    "uploaded_by",
+                    models.ForeignKey(
+                        help_text="The manager (or admin) who uploaded this file.",
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="Uploaded By",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Inventory Upload',
-                'verbose_name_plural': 'Inventory Uploads',
-                'ordering': ('-created_at',),
+                "verbose_name": "Inventory Upload",
+                "verbose_name_plural": "Inventory Uploads",
+                "ordering": ("-created_at",),
             },
         ),
         migrations.CreateModel(
-            name='MasterUpload',
+            name="MasterUpload",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='Unique identifier, generated automatically.', primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, help_text='When this record was created.', verbose_name='Created At')),
-                ('modified_at', models.DateTimeField(auto_now=True, help_text='When this record was last modified.', verbose_name='Modified At')),
-                ('is_deleted', models.BooleanField(default=False, help_text='Soft-delete flag — deleted records are excluded from the default manager.', verbose_name='Is Deleted')),
-                ('deleted_at', models.DateTimeField(blank=True, help_text='When this record was soft-deleted, if it has been.', null=True, verbose_name='Deleted At')),
-                ('restored_at', models.DateTimeField(blank=True, help_text='When this record was last restored from a soft delete, if ever.', null=True, verbose_name='Restored At')),
-                ('upload_file', models.FileField(help_text='The uploaded .csv or .xlsx master record (Valid Barcode Records) file.', upload_to=base.upload_handlers.handle_barcode_upload, verbose_name='File')),
-                ('task', models.ForeignKey(help_text='The task this master record file was uploaded for.', on_delete=django.db.models.deletion.CASCADE, related_name='master_record_uploads', to='task.task', verbose_name='Task')),
-                ('uploaded_by', models.ForeignKey(help_text='The manager (or admin) who uploaded this file.', null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL, verbose_name='Uploaded By')),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        help_text="Unique identifier, generated automatically.",
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True,
+                        help_text="When this record was created.",
+                        verbose_name="Created At",
+                    ),
+                ),
+                (
+                    "modified_at",
+                    models.DateTimeField(
+                        auto_now=True,
+                        help_text="When this record was last modified.",
+                        verbose_name="Modified At",
+                    ),
+                ),
+                (
+                    "is_deleted",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Soft-delete flag — deleted records are excluded from the default manager.",
+                        verbose_name="Is Deleted",
+                    ),
+                ),
+                (
+                    "deleted_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was soft-deleted, if it has been.",
+                        null=True,
+                        verbose_name="Deleted At",
+                    ),
+                ),
+                (
+                    "restored_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was last restored from a soft delete, if ever.",
+                        null=True,
+                        verbose_name="Restored At",
+                    ),
+                ),
+                (
+                    "upload_file",
+                    models.FileField(
+                        help_text="The uploaded .csv or .xlsx master record (Valid Barcode Records) file.",
+                        upload_to=base.upload_handlers.handle_barcode_upload,
+                        verbose_name="File",
+                    ),
+                ),
+                (
+                    "task",
+                    models.ForeignKey(
+                        help_text="The task this master record file was uploaded for.",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="master_record_uploads",
+                        to="task.task",
+                        verbose_name="Task",
+                    ),
+                ),
+                (
+                    "uploaded_by",
+                    models.ForeignKey(
+                        help_text="The manager (or admin) who uploaded this file.",
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="Uploaded By",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Master Record Upload',
-                'verbose_name_plural': 'Master Record Uploads',
-                'ordering': ('-created_at',),
+                "verbose_name": "Master Record Upload",
+                "verbose_name_plural": "Master Record Uploads",
+                "ordering": ("-created_at",),
             },
         ),
         migrations.CreateModel(
-            name='InventoryRecord',
+            name="InventoryRecord",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='Unique identifier, generated automatically.', primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, help_text='When this record was created.', verbose_name='Created At')),
-                ('modified_at', models.DateTimeField(auto_now=True, help_text='When this record was last modified.', verbose_name='Modified At')),
-                ('is_deleted', models.BooleanField(default=False, help_text='Soft-delete flag — deleted records are excluded from the default manager.', verbose_name='Is Deleted')),
-                ('deleted_at', models.DateTimeField(blank=True, help_text='When this record was soft-deleted, if it has been.', null=True, verbose_name='Deleted At')),
-                ('restored_at', models.DateTimeField(blank=True, help_text='When this record was last restored from a soft delete, if ever.', null=True, verbose_name='Restored At')),
-                ('item_number', models.CharField(db_index=True, help_text="The item/article code, as given in the Book Stock file's 'Item Number' column.", max_length=100, verbose_name='Item Number')),
-                ('rate', models.DecimalField(blank=True, decimal_places=2, help_text="Unit price, from the file's 'Rate' column.", max_digits=12, null=True, verbose_name='Rate')),
-                ('material_description', models.CharField(blank=True, help_text="Item name/description, from the file's 'Material Description' column.", max_length=255, verbose_name='Material Description')),
-                ('cat', models.CharField(blank=True, help_text="Category code, from the file's 'Cat' column. Kept as text, not a number, even though the team's codes happen to look numeric (10, 20, 42...) — like item_number/barcode, it's an identifier you look up and match, never add or compare as a quantity, and a numeric field would silently drop a leading zero (e.g. '05') if the team ever used one.", max_length=50, verbose_name='Category Code')),
-                ('cat_desc', models.CharField(blank=True, help_text="Category description, from the file's 'Cat Desc' column.", max_length=255, verbose_name='Category Description')),
-                ('div_desc', models.CharField(blank=True, help_text="Division description, from the file's 'Div Desc' column (the team's real Book Stock export column is 'DIV_DESC') — a broader business grouping than Cat/Cat Desc (e.g. Fashion, FMCG: Food; several categories can belong to one division). No separate division code column is confirmed, unlike Cat/Cat Desc — this is description-only. Optional; left blank if the file doesn't include it.", max_length=255, verbose_name='Div Desc')),
-                ('book_qty', models.DecimalField(decimal_places=3, default=0, help_text="Expected quantity for this store, from the file's 'BookS Qty' column — kept as 'book' (not 'inventory') qty since that's the term the confirmed report itself uses, alongside 'Physical Qty'.", max_digits=14, verbose_name='Book Quantity')),
-                ('rack_no', models.CharField(blank=True, default='', help_text="Where the item is booked, from the file's 'Bin/ Location/Rack code' column — the same code as company.Rack.rack_no, but plain text, not a ForeignKey: a book row naming a rack the store doesn't define must still be kept (dropping it would under-count Book Qty). Informational only — it never changes Book Qty. Optional; blank if the file doesn't include it.", max_length=100, verbose_name='Bin/Location/Rack Code')),
-                ('item_barcode', models.TextField(blank=True, default='', help_text="The item's barcode(s), from the file's 'Item barcode' column. One cell may list several (separated by , ; | or spaces); they are stored cleaned and joined with ';'. A TextField because a long list must never fail the import. Optional; blank if the file doesn't include it.", verbose_name='Item Barcode')),
-                ('attributes', models.JSONField(blank=True, default=dict, help_text="This row's values for the file's other descriptive columns — those no field above reads (a client's DEPARTMENT, STYLE CODE, COLOUR, SIZE, SEASON, HSN code, ...) — as {<the file's header>: <text>}. Shown in the reports under that header (see InventoryUpload.item_columns); never used for matching or totals.", verbose_name='Attributes')),
-                ('inventory_upload', models.ForeignKey(help_text='The upload event this line item came from.', on_delete=django.db.models.deletion.CASCADE, related_name='items', to='inventory.inventoryupload', verbose_name='Inventory Upload')),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        help_text="Unique identifier, generated automatically.",
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True,
+                        help_text="When this record was created.",
+                        verbose_name="Created At",
+                    ),
+                ),
+                (
+                    "modified_at",
+                    models.DateTimeField(
+                        auto_now=True,
+                        help_text="When this record was last modified.",
+                        verbose_name="Modified At",
+                    ),
+                ),
+                (
+                    "is_deleted",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Soft-delete flag — deleted records are excluded from the default manager.",
+                        verbose_name="Is Deleted",
+                    ),
+                ),
+                (
+                    "deleted_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was soft-deleted, if it has been.",
+                        null=True,
+                        verbose_name="Deleted At",
+                    ),
+                ),
+                (
+                    "restored_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was last restored from a soft delete, if ever.",
+                        null=True,
+                        verbose_name="Restored At",
+                    ),
+                ),
+                (
+                    "item_number",
+                    models.CharField(
+                        db_index=True,
+                        help_text="The item/article code, as given in the Book Stock file's 'Item Number' column.",
+                        max_length=100,
+                        verbose_name="Item Number",
+                    ),
+                ),
+                (
+                    "rate",
+                    models.DecimalField(
+                        blank=True,
+                        decimal_places=2,
+                        help_text="Unit price, from the file's 'Rate' column.",
+                        max_digits=12,
+                        null=True,
+                        verbose_name="Rate",
+                    ),
+                ),
+                (
+                    "material_description",
+                    models.CharField(
+                        blank=True,
+                        help_text="Item name/description, from the file's 'Material Description' column.",
+                        max_length=255,
+                        verbose_name="Material Description",
+                    ),
+                ),
+                (
+                    "cat",
+                    models.CharField(
+                        blank=True,
+                        help_text="Category code, from the file's 'Cat' column. Kept as text, not a number, even though the team's codes happen to look numeric (10, 20, 42...) — like item_number/barcode, it's an identifier you look up and match, never add or compare as a quantity, and a numeric field would silently drop a leading zero (e.g. '05') if the team ever used one.",
+                        max_length=50,
+                        verbose_name="Category Code",
+                    ),
+                ),
+                (
+                    "cat_desc",
+                    models.CharField(
+                        blank=True,
+                        help_text="Category description, from the file's 'Cat Desc' column.",
+                        max_length=255,
+                        verbose_name="Category Description",
+                    ),
+                ),
+                (
+                    "div_desc",
+                    models.CharField(
+                        blank=True,
+                        help_text="Division description, from the file's 'Div Desc' column (the team's real Book Stock export column is 'DIV_DESC') — a broader business grouping than Cat/Cat Desc (e.g. Fashion, FMCG: Food; several categories can belong to one division). No separate division code column is confirmed, unlike Cat/Cat Desc — this is description-only. Optional; left blank if the file doesn't include it.",
+                        max_length=255,
+                        verbose_name="Div Desc",
+                    ),
+                ),
+                (
+                    "book_qty",
+                    models.DecimalField(
+                        decimal_places=3,
+                        default=0,
+                        help_text="Expected quantity for this store, from the file's 'BookS Qty' column — kept as 'book' (not 'inventory') qty since that's the term the confirmed report itself uses, alongside 'Physical Qty'.",
+                        max_digits=14,
+                        verbose_name="Book Quantity",
+                    ),
+                ),
+                (
+                    "rack_no",
+                    models.CharField(
+                        blank=True,
+                        default="",
+                        help_text="Where the item is booked, from the file's 'Bin/ Location/Rack code' column — the same code as company.Rack.rack_no, but plain text, not a ForeignKey: a book row naming a rack the store doesn't define must still be kept (dropping it would under-count Book Qty). Informational only — it never changes Book Qty. Optional; blank if the file doesn't include it.",
+                        max_length=100,
+                        verbose_name="Bin/Location/Rack Code",
+                    ),
+                ),
+                (
+                    "item_barcode",
+                    models.TextField(
+                        blank=True,
+                        default="",
+                        help_text="The item's barcode(s), from the file's 'Item barcode' column. One cell may list several (separated by , ; | or spaces); they are stored cleaned and joined with ';'. A TextField because a long list must never fail the import. Optional; blank if the file doesn't include it.",
+                        verbose_name="Item Barcode",
+                    ),
+                ),
+                (
+                    "attributes",
+                    models.JSONField(
+                        blank=True,
+                        default=dict,
+                        help_text="This row's values for the file's other descriptive columns — those no field above reads (a client's DEPARTMENT, STYLE CODE, COLOUR, SIZE, SEASON, HSN code, ...) — as {<the file's header>: <text>}. Shown in the reports under that header (see InventoryUpload.item_columns); never used for matching or totals.",
+                        verbose_name="Attributes",
+                    ),
+                ),
+                (
+                    "inventory_upload",
+                    models.ForeignKey(
+                        help_text="The upload event this line item came from.",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="items",
+                        to="inventory.inventoryupload",
+                        verbose_name="Inventory Upload",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Inventory Record',
-                'verbose_name_plural': 'Inventory Records',
-                'ordering': ('-created_at',),
-                'indexes': [models.Index(fields=['inventory_upload', 'item_number'], name='inventory_i_invento_cf50ca_idx')],
+                "verbose_name": "Inventory Record",
+                "verbose_name_plural": "Inventory Records",
+                "ordering": ("-created_at",),
+                "indexes": [
+                    models.Index(
+                        fields=["inventory_upload", "item_number"],
+                        name="inventory_i_invento_cf50ca_idx",
+                    )
+                ],
             },
         ),
         migrations.CreateModel(
-            name='MasterRecord',
+            name="MasterRecord",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='Unique identifier, generated automatically.', primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, help_text='When this record was created.', verbose_name='Created At')),
-                ('modified_at', models.DateTimeField(auto_now=True, help_text='When this record was last modified.', verbose_name='Modified At')),
-                ('is_deleted', models.BooleanField(default=False, help_text='Soft-delete flag — deleted records are excluded from the default manager.', verbose_name='Is Deleted')),
-                ('deleted_at', models.DateTimeField(blank=True, help_text='When this record was soft-deleted, if it has been.', null=True, verbose_name='Deleted At')),
-                ('restored_at', models.DateTimeField(blank=True, help_text='When this record was last restored from a soft delete, if ever.', null=True, verbose_name='Restored At')),
-                ('barcode', models.CharField(db_index=True, help_text="The valid barcode value, from the file's 'Barcode' column.", max_length=100, verbose_name='Barcode')),
-                ('product_name', models.CharField(blank=True, help_text="Item description, from the file's 'ProductName' column.", max_length=255, verbose_name='Product Name')),
-                ('unit_of_measurement', models.CharField(blank=True, help_text="Unit of measure (e.g. 'PCS'), from the file's 'UoM' column.", max_length=20, verbose_name='Unit of Measure')),
-                ('selling_price', models.DecimalField(blank=True, decimal_places=2, help_text="Price, from the file's 'Sellingprice' column.", max_digits=12, null=True, verbose_name='Selling Price')),
-                ('rack_no', models.CharField(blank=True, default='', help_text="Where this barcode is kept, from the file's 'Bin/ Location/Rack code' column — the same code as company.Rack.rack_no, stored as plain text like InventoryRecord.rack_no. Informational only — scan validation still checks the barcode alone. Optional; blank if the file doesn't include it.", max_length=100, verbose_name='Bin/Location/Rack Code')),
-                ('master_upload', models.ForeignKey(help_text='The upload event this record came from.', on_delete=django.db.models.deletion.CASCADE, related_name='records', to='inventory.masterupload', verbose_name='Master Record Upload')),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        help_text="Unique identifier, generated automatically.",
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True,
+                        help_text="When this record was created.",
+                        verbose_name="Created At",
+                    ),
+                ),
+                (
+                    "modified_at",
+                    models.DateTimeField(
+                        auto_now=True,
+                        help_text="When this record was last modified.",
+                        verbose_name="Modified At",
+                    ),
+                ),
+                (
+                    "is_deleted",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Soft-delete flag — deleted records are excluded from the default manager.",
+                        verbose_name="Is Deleted",
+                    ),
+                ),
+                (
+                    "deleted_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was soft-deleted, if it has been.",
+                        null=True,
+                        verbose_name="Deleted At",
+                    ),
+                ),
+                (
+                    "restored_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was last restored from a soft delete, if ever.",
+                        null=True,
+                        verbose_name="Restored At",
+                    ),
+                ),
+                (
+                    "barcode",
+                    models.CharField(
+                        db_index=True,
+                        help_text="The valid barcode value, from the file's 'Barcode' column.",
+                        max_length=100,
+                        verbose_name="Barcode",
+                    ),
+                ),
+                (
+                    "product_name",
+                    models.CharField(
+                        blank=True,
+                        help_text="Item description, from the file's 'ProductName' column.",
+                        max_length=255,
+                        verbose_name="Product Name",
+                    ),
+                ),
+                (
+                    "unit_of_measurement",
+                    models.CharField(
+                        blank=True,
+                        help_text="Unit of measure (e.g. 'PCS'), from the file's 'UoM' column.",
+                        max_length=20,
+                        verbose_name="Unit of Measure",
+                    ),
+                ),
+                (
+                    "selling_price",
+                    models.DecimalField(
+                        blank=True,
+                        decimal_places=2,
+                        help_text="Price, from the file's 'Sellingprice' column.",
+                        max_digits=12,
+                        null=True,
+                        verbose_name="Selling Price",
+                    ),
+                ),
+                (
+                    "rack_no",
+                    models.CharField(
+                        blank=True,
+                        default="",
+                        help_text="Where this barcode is kept, from the file's 'Bin/ Location/Rack code' column — the same code as company.Rack.rack_no, stored as plain text like InventoryRecord.rack_no. Informational only — scan validation still checks the barcode alone. Optional; blank if the file doesn't include it.",
+                        max_length=100,
+                        verbose_name="Bin/Location/Rack Code",
+                    ),
+                ),
+                (
+                    "master_upload",
+                    models.ForeignKey(
+                        help_text="The upload event this record came from.",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="records",
+                        to="inventory.masterupload",
+                        verbose_name="Master Record Upload",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Master Record',
-                'verbose_name_plural': 'Master Records',
-                'ordering': ('-created_at',),
-                'indexes': [models.Index(fields=['master_upload', 'barcode'], name='inventory_m_master__e7a89a_idx')],
+                "verbose_name": "Master Record",
+                "verbose_name_plural": "Master Records",
+                "ordering": ("-created_at",),
+                "indexes": [
+                    models.Index(
+                        fields=["master_upload", "barcode"],
+                        name="inventory_m_master__e7a89a_idx",
+                    )
+                ],
             },
         ),
     ]

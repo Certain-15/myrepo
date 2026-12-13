@@ -1,37 +1,84 @@
-import logging
-import uuid
-
-from django.contrib.auth import authenticate
-from django.contrib.auth.password_validation import validate_password as django_validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
-from django.db.models import Q
-from django.utils import timezone
-from rest_framework.exceptions import AuthenticationFailed, NotFound, ValidationError
+from base.strings import EMAIL_ALREADY_EXISTS, EMAIL_BELONGS_TO_DELETED_USER
+from user.models import CustomUser
 from rest_framework_simplejwt.tokens import RefreshToken
-
-from base.strings import (
-    EMAIL_ALREADY_EXISTS,
-    EMAIL_BELONGS_TO_DELETED_USER,
-    INVALID_CREDENTIALS,
-    USER_NOT_FOUND,
-)
-from user.choices import RoleType
+from django.contrib.auth import authenticate
+from base.strings import INVALID_CREDENTIALS, USER_NOT_FOUND
 from user.models import CustomUser, Token
-
-logger = logging.getLogger(__name__)
+from user.choices import RoleType
+from django.db.models import Q
+from rest_framework.exceptions import NotFound
+import uuid
+from django.db import transaction
+from django.utils import timezone
 
 
 class UserService:
-    """Business logic layer for user authentication, CRUD, and lifecycle operations."""
+    """Handle the business logic for the user module."""
 
     @staticmethod
     def normalize_email(email):
-        """Normalize an email address using CustomUser's manager rules."""
+        """Normalize the email address."""
         return CustomUser.objects.normalize_email(email)
 
     @staticmethod
-    def _is_valid_uuid(value):
+    def issue_token(user):
+        """Create jwt access/refresh token for user."""
+        refresh = RefreshToken.for_user(user)
+        access = str(refresh.access_token)
+        Token.objects.create(user=user, token=access)
+        return {"access": access, "refresh": str(refresh)}
+
+    @staticmethod
+    def login(data):
+        """Authenticate credentials and return token + user."""
+        normalize_mail = UserService.normalize_email(data["email"])
+        user = authenticate(email=normalize_mail, password=data["password"])
+
+        if not user:
+            return None, INVALID_CREDENTIALS
+
+        tokens = UserService.issue_token(user)
+
+        return {**tokens, "user": user}, None
+
+    @staticmethod
+    def logout(auth_header):
+        """Revoke the current user access token."""
+        raw_token = auth_header.split(" ")[-1] if auth_header else None
+        if raw_token:
+            Token.objects.filter(token=raw_token).delete()
+
+    @staticmethod
+    def create_user(data):
+        """Used to create a new user."""
+        data = dict(data)
+        email = UserService.normalize_email(data.pop("email"))
+        return CustomUser.objects.create_user(
+            email=email, password=data.pop("password"), **data
+        )
+
+    @staticmethod
+    def is_admin(user):
+        """Check user is authenticated admin."""
+        return bool(
+            user and user.is_authenticated and user.role == RoleType.admin.value[0]
+        )
+
+    @staticmethod
+    def scoped_query(user, queryset=None):
+        """Used to get the requested user."""
+        qs = queryset if queryset is not None else CustomUser.objects.all()
+
+        if UserService.is_admin(user):
+            return qs
+
+        return qs.filter(
+            Q(id=user.id) | Q(task_assignments__task__assignments__user=user)
+        ).distinct()
+
+    @staticmethod
+    def valid_uuid(value):
+        """Used to verify valid uuid."""
         try:
             uuid.UUID(str(value))
             return True
@@ -39,107 +86,57 @@ class UserService:
             return False
 
     @staticmethod
-    def email_clash_message(email, exclude_pk=None):
-        """Return an error message if normalized `email` collides with another user, else None."""
-        clashes = CustomUser.global_objects.filter(email__iexact=email)
-        if exclude_pk is not None and UserService._is_valid_uuid(exclude_pk):
-            clashes = clashes.exclude(pk=exclude_pk)
-        clash = clashes.only("is_deleted").first()
-        if clash is None:
-            return None
-        return (
-            EMAIL_BELONGS_TO_DELETED_USER if clash.is_deleted else EMAIL_ALREADY_EXISTS
-        )
-
-    @staticmethod
-    def validate_email_available(email, exclude_pk=None):
-        """Normalize `email` and raise DRF ValidationError if it collides with another user."""
-        normalized = UserService.normalize_email(email)
-        message = UserService.email_clash_message(normalized, exclude_pk=exclude_pk)
-        if message:
-            raise ValidationError({"email": [message]})
-        return normalized
-
-    @staticmethod
-    def validate_password(password, user=None):
-        """Run Django's AUTH_PASSWORD_VALIDATORS and raise DRF ValidationError on failure."""
-        try:
-            django_validate_password(password, user=user)
-        except DjangoValidationError as exc:
-            raise ValidationError({"password": list(exc.messages)})
-        return password
-
-    @staticmethod
-    def _issue_tokens(user):
-        """Create and persist a JWT access/refresh token pair for `user`."""
-        refresh = RefreshToken.for_user(user)
-        access = str(refresh.access_token)
-        Token.objects.create(user=user, token=access)
-        return {"access": access, "refresh": str(refresh)}
-
-    @staticmethod
-    def login(email, password):
-        """Authenticate credentials and return tokens + user, or raise AuthenticationFailed."""
-        normalized_email = UserService.normalize_email(email)
-        user = authenticate(email=normalized_email, password=password)
-        if not user:
-            logger.warning(
-                "Login failed — invalid credentials",
-                extra={"email": normalized_email},
-            )
-            raise AuthenticationFailed(INVALID_CREDENTIALS)
-
-        tokens = UserService._issue_tokens(user)
-        logger.info(
-            "Login succeeded",
-            extra={"user_id": str(user.id), "role": user.role},
-        )
-        return {**tokens, "user": user}
-
-    @staticmethod
-    def logout(user, auth_header=""):
-        """Revoke the caller's current access token."""
-        raw_token = auth_header.split(" ")[-1] if auth_header else None
-        if raw_token:
-            Token.objects.filter(token=raw_token).delete()
-        logger.info("Logout", extra={"user_id": str(user.id)})
-
-    @staticmethod
-    def is_admin(user):
-        """Return True if `user` is an authenticated Admin."""
-        return bool(
-            user and user.is_authenticated and user.role == RoleType.admin.value[0]
-        )
-
-    @staticmethod
-    def _scoped_queryset(request_user, queryset=None):
-        """Restrict non-admin users to themselves and colleagues sharing a Task."""
-        qs = queryset if queryset is not None else CustomUser.objects.all()
-        if not request_user.is_authenticated or UserService.is_admin(request_user):
-            return qs
-        return qs.filter(
-            Q(id=request_user.id)
-            | Q(task_assignments__task__assignments__user=request_user)
-        ).distinct()
-
-    @staticmethod
-    def _get_user_or_404(pk, manager=None, request_user=None):
-        """Fetch a single user by primary key or raise DRF NotFound."""
-        if not UserService._is_valid_uuid(pk):
+    def get_user_or_404(pk, request_user=None, delete_manager=None):
+        """Used to get the user or return not found."""
+        if not UserService.valid_uuid(pk):
             raise NotFound(USER_NOT_FOUND)
 
-        qs = (manager or CustomUser.objects).all()
+        active_manager = (
+            delete_manager if delete_manager is not None else CustomUser.objects
+        )
+        query = active_manager.all()
         if request_user is not None:
-            qs = UserService._scoped_queryset(request_user, qs)
+            query = UserService.scoped_query(request_user, query)
         try:
-            return qs.get(pk=pk)
+            return query.get(pk=pk)
         except CustomUser.DoesNotExist:
             raise NotFound(USER_NOT_FOUND)
 
     @staticmethod
+    def get_user(request_user, pk):
+        """Used to get the user."""
+        return UserService.get_user_or_404(pk, request_user=request_user)
+
+    @staticmethod
+    def delete_user(pk):
+        """Used to soft delete the user."""
+        user = UserService.get_user_or_404(pk)
+        with transaction.atomic():
+            Token.objects.filter(user=user).delete()
+            user.soft_delete()
+
+    @staticmethod
+    def update_user(pk, validated_data):
+        """Update the user and return updated user."""
+        user = UserService.get_user_or_404(pk)
+        data = dict(validated_data)
+        password = data.pop("password", None)
+        if "email" in data:
+            data["email"] = UserService.normalize_email(data["email"])
+
+        for attr, value in data.items():
+            setattr(user, attr, value)
+
+        if password:
+            user.set_password(password)
+
+        user.save()
+        return user
+
+    @staticmethod
     def list_users(request_user, search=None, role=None):
-        """Return scoped users filtered by optional search term and role."""
-        qs = UserService._scoped_queryset(request_user)
+        """Lists all users and search by email, first name and last or filter the result by role."""
+        qs = UserService.scoped_query(request_user)
         if role:
             qs = qs.filter(role=role)
         if search:
@@ -151,57 +148,17 @@ class UserService:
         return qs
 
     @staticmethod
-    def get_user(request_user, pk):
-        """Return a single scoped user or raise NotFound."""
-        return UserService._get_user_or_404(pk, request_user=request_user)
-
-    @staticmethod
-    def create_user(validated_data):
-        """Validate email/password and persist a new CustomUser."""
-        data = dict(validated_data)
-        email = UserService.validate_email_available(data.pop("email"))
-        password = data.pop("password")
-        candidate = CustomUser(email=email, **data)
-        UserService.validate_password(password, user=candidate)
-        return CustomUser.objects.create_user(email=email, password=password, **data)
-
-    @staticmethod
-    def update_user(pk, validated_data):
-        """Partially update an existing active user, or raise NotFound."""
-        user = UserService._get_user_or_404(pk)
-        data = dict(validated_data)
-        password = data.pop("password", None)
-        if "email" in data:
-            data["email"] = UserService.validate_email_available(
-                data["email"], exclude_pk=pk
-            )
-
-        for attr, value in data.items():
-            setattr(user, attr, value)
-        if password:
-            UserService.validate_password(password, user=user)
-            user.set_password(password)
-        user.save()
-        return user
-
-    @staticmethod
-    @transaction.atomic
-    def delete_user(pk):
-        """Soft-delete an active user and revoke their tokens, or raise NotFound."""
-        user = UserService._get_user_or_404(pk)
-        Token.objects.filter(user=user).delete()
-        user.soft_delete()
-
-    @staticmethod
     def restore_user(pk):
-        """Restore a soft-deleted user, or raise NotFound."""
-        user = UserService._get_user_or_404(pk, manager=CustomUser.deleted_objects)
+        """Restore the deleted user."""
+        user = UserService.get_user_or_404(
+            pk, delete_manager=CustomUser.deleted_objects
+        )
         user.restore()
         return user
 
     @staticmethod
-    def _bulk_update(ids, manager, **fields):
-        """Validate all `ids` exist in `manager`, then bulk-update `fields` in one query."""
+    def bulk_action(ids, manager, **fields):
+        """Used to perform bulk operation."""
         unique_ids = set(ids)
         queryset = manager.filter(pk__in=unique_ids)
         if queryset.count() != len(unique_ids):
@@ -210,9 +167,9 @@ class UserService:
 
     @staticmethod
     @transaction.atomic
-    def bulk_delete_users(ids):
-        """Soft-delete multiple active users and revoke their tokens."""
-        count = UserService._bulk_update(
+    def bulk_delete(ids):
+        """Used for bulk soft delete users."""
+        count = UserService.bulk_action(
             ids,
             CustomUser.objects,
             is_deleted=True,
@@ -224,9 +181,9 @@ class UserService:
 
     @staticmethod
     @transaction.atomic
-    def bulk_restore_users(ids):
-        """Restore multiple soft-deleted users."""
-        return UserService._bulk_update(
+    def bulk_restore(ids):
+        """Used for bulk restore users."""
+        return UserService.bulk_action(
             ids,
             CustomUser.deleted_objects,
             is_deleted=False,
@@ -234,6 +191,20 @@ class UserService:
             restored_at=timezone.now(),
         )
 
-
-# Backward-compatible module-level alias for admin forms.
-email_clash_message = UserService.email_clash_message
+    @staticmethod
+    def email_clash_message(email, exclude_pk=None):
+        """None if `email` (already normalized) is free, else the error to show.
+        The one case-insensitive collision check shared by the API serializers
+        and the admin forms. Uses global_objects, not the default manager:
+        soft-deleted users still hold their address in the unique index, so
+        checking active users only (what DRF's auto UniqueValidator and Django's
+        model validation do) lets the clash through to an IntegrityError."""
+        clashes = CustomUser.global_objects.filter(email__iexact=email)
+        if exclude_pk is not None:
+            clashes = clashes.exclude(pk=exclude_pk)
+        clash = clashes.only("is_deleted").first()
+        if clash is None:
+            return None
+        return (
+            EMAIL_BELONGS_TO_DELETED_USER if clash.is_deleted else EMAIL_ALREADY_EXISTS
+        )

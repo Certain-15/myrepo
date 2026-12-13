@@ -3,10 +3,10 @@ from django.utils.translation import gettext as _
 
 from base.models import BaseModel
 from base.strings import UNDEFINED_RACK_NO
+
 # The reserved rack_no of a store's one "undefined location" — stock found
 # with no rack (e.g. lying on the floor). Always stored in exactly this
 # form: company.services.canonical_rack_no maps any-case "undefined" to it.
-
 
 
 class Company(BaseModel):

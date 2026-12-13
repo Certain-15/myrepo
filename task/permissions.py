@@ -1,4 +1,4 @@
-from base.base_permissions import IsAdmin, IsAnyRole
+from base.permissions import IsAdmin, IsAnyRole
 
 TaskViewPermissions = (IsAnyRole,)
 TaskWritePermissions = (IsAdmin,)

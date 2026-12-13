@@ -1,10 +1,10 @@
 from django.urls import path
 
 from task.views import (
-    TaskAssignView,
-    TaskDetailView,
     TaskListCreateView,
+    TaskDetailView,
     TaskRestoreView,
+    TaskAssignView,
 )
 
 urlpatterns = [

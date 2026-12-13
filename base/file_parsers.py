@@ -9,7 +9,7 @@ import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 
 from base.utils import CustomException
-from strings import (
+from base.strings import (
     CSV_NOT_UTF8,
     MISSING_REQUIRED_COLUMNS,
     UNSUPPORTED_FILE_TYPE,

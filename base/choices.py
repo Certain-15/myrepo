@@ -22,7 +22,6 @@ class ChoiceEnum(Enum):
         return ""
 
 
-
 class RackStatus(ChoiceEnum):
     """A rack's status — set to done the moment a scan file is uploaded for it."""
 

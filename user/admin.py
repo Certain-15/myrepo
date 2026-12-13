@@ -1,37 +1,7 @@
-from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-from django.contrib.auth.forms import UserChangeForm, UserCreationForm
-
 from user.models import CustomUser, Token
-from user.services import email_clash_message
-
-
-class EmailClashFormMixin:
-    """Same case-insensitive, soft-deleted-aware check as the API
-    serializers. Django's own model validation only sees active users, so
-    without this a soft-deleted user's address passed the form and 500'd on
-    the unique index."""
-
-    def clean_email(self):
-        email = CustomUser.objects.normalize_email(self.cleaned_data["email"])
-        exclude_pk = None if self.instance._state.adding else self.instance.pk
-        message = email_clash_message(email, exclude_pk=exclude_pk)
-        if message:
-            raise forms.ValidationError(message)
-        return email
-
-
-class CustomUserCreationForm(EmailClashFormMixin, UserCreationForm):
-    class Meta(UserCreationForm.Meta):
-        model = CustomUser
-        fields = ("email", "role")
-
-
-class CustomUserChangeForm(EmailClashFormMixin, UserChangeForm):
-    class Meta(UserChangeForm.Meta):
-        model = CustomUser
-        fields = "__all__"
+from user.forms import CustomUserChangeForm, CustomUserCreationForm
 
 
 @admin.register(CustomUser)
@@ -90,5 +60,7 @@ class CustomUserAdmin(DjangoUserAdmin):
 
 @admin.register(Token)
 class TokenAdmin(admin.ModelAdmin):
+    """Token model register in admin panel."""
+
     list_display = ("user", "created_at")
     search_fields = ("user__email",)

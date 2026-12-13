@@ -2,34 +2,64 @@ import itertools
 import os
 import re
 import unicodedata
-import uuid
 from decimal import Decimal, InvalidOperation
-
-from django.utils import timezone
-from rest_framework import status
-from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
+from rest_framework import status
 from rest_framework.response import Response
+from base.strings import RACKS_RESTORED, RACKS_UPLOADED
+from user.services import UserService
+from rest_framework.exceptions import NotFound
 
 # Most file systems cap a whole file name at 255 *bytes*, not characters, so
 # each free-text half of a download name gets its own byte budget (a task
 # name written in Devanagari is ~3 bytes a character).
 MAX_FILENAME_PART_BYTES = 100
 
-# Rows per INSERT for a file import. Unbatched, Django sends a 570k-row Book
-# Stock as ONE statement of ~8M parameters, built as one SQL string in the
-# worker; 2000 rows x the widest import model (ScanRecord, 17 columns) stays
-# well under Postgres's 65,535 bind-parameter cap.
+# # Rows per INSERT for a file import. Unbatched, Django sends a 570k-row Book
+# # Stock as ONE statement of ~8M parameters, built as one SQL string in the
+# # worker; 2000 rows x the widest import model (ScanRecord, 17 columns) stays
+# # well under Postgres's 65,535 bind-parameter cap.
 BULK_CREATE_BATCH_SIZE = 2000
+
+
+def get_record_or_404(qs, pk, message):
+    """Used to get the record or 404."""
+
+    if message is None:
+        message = "The requested resource was not found."
+
+    if not UserService.valid_uuid(pk):
+        raise NotFound(message)
+    querymodel = qs.all() if hasattr(qs, "all") else qs
+
+    try:
+        return querymodel.get(pk=pk)
+    except querymodel.model.DoesNotExist:
+        raise NotFound(message)
+
+
+def bulk_upload_response(created, skipped, serializer_class, restored=None):
+    """`restored` (racks only): how many of `created` were deleted racks
+    the file brought back — reported as `restored_count` and in the
+    message, while still counted and listed as created: after the upload
+    they exist exactly like the new ones."""
+    data = {
+        "created_count": len(created),
+        "skipped_count": len(skipped),
+        "created": serializer_class(created, many=True).data,
+        "skipped": skipped,
+    }
+    message = RACKS_UPLOADED.format(created=len(created), skipped=len(skipped))
+    if restored is not None:
+        data["restored_count"] = restored
+        if restored:
+            message = f"{message} {RACKS_RESTORED.format(restored=restored)}"
+    return success_response(data=data, message=message)
 
 
 def success_response(
     data=None, message=None, http_status=status.HTTP_200_OK, extra_data=None
 ):
-    """The standard shape for every successful response in this project —
-    used directly from CustomAPIView-based actions (login, assign, uploads,
-    report generate/view). ViewSet CRUD gets the same shape from the mixins
-    in base.base_views."""
     result = {"status": {"code": http_status, "message": message}, "data": data}
     if extra_data:
         result.update(extra_data)
@@ -53,8 +83,7 @@ def paginated_response(
     message=None,
     http_status=status.HTTP_200_OK,
 ):
-    """Paginate `queryset` with PageNumberPagination inside the standard
-    success_response envelope."""
+    """Paginated result with PageNumberPagination inside the standard envelope."""
     paginator = PageNumberPagination()
     page = paginator.paginate_queryset(queryset, request, view=view)
     return success_response(
@@ -67,42 +96,6 @@ def paginated_response(
         message=message,
         http_status=http_status,
     )
-
-
-def is_valid_uuid(value):
-    """Return True if `value` is a valid UUID string/object, else False."""
-    try:
-        uuid.UUID(str(value))
-        return True
-    except (ValueError, TypeError):
-        return False
-
-
-def get_object_or_404_drf(model_or_qs, pk, message="The requested resource was not found."):
-    """Fetch a single object by `pk` or raise DRF NotFound."""
-
-    if not is_valid_uuid(pk):
-        raise NotFound(message)
-        
-    qs = model_or_qs.all() if hasattr(model_or_qs, "all") else model_or_qs
-    try:
-        return qs.get(pk=pk)
-    except qs.model.DoesNotExist:
-        raise NotFound(message)
-
-
-def bulk_update_by_ids(
-    ids,
-    manager,
-    not_found_message="Some IDs are invalid or don't exist.",
-    **fields,
-):
-    """Validate all `ids` exist in `manager`, then bulk-update `fields` in one query."""
-    unique_ids = set(ids)
-    queryset = manager.filter(pk__in=unique_ids)
-    if queryset.count() != len(unique_ids):
-        raise NotFound(not_found_message)
-    return queryset.update(modified_at=timezone.now(), **fields)
 
 
 class CustomException(Exception):

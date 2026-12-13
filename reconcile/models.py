@@ -4,6 +4,7 @@ from base.models import BaseModel
 from base.upload_handlers import handle_reconcile_upload
 from task.models import Task
 
+
 class ReconcileUpload(BaseModel):
     """One reconcile-and-regenerate upload for a Task — the corrected
     article-wise + location-wise file the client sends back after
@@ -55,7 +56,7 @@ class ReconcileRecord(BaseModel):
     into each code's Final Qty. So re-uploading a correction for one location
     overrides just that location — a code's other, not-resubmitted
     locations keep whatever they were reconciled to before, instead of
-    being silently dropped by a whole-file "latest wins.\""""
+    being silently dropped by a whole-file "latest wins.\" """
 
     reconcile_upload = models.ForeignKey(
         ReconcileUpload,
@@ -79,8 +80,8 @@ class ReconcileRecord(BaseModel):
             "of this row's identity: a later reconcile upload's row for the "
             "same (code, location) overrides this one; a different "
             "location for the same code is untouched (confirmed: "
-            "\"can be overridden if the same category and location value "
-            "is uploaded\")."
+            '"can be overridden if the same category and location value '
+            'is uploaded").'
         ),
     )
     warehouse_location = models.CharField(

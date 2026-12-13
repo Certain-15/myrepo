@@ -14,61 +14,263 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('auth', '0012_alter_user_first_name_max_length'),
+        ("auth", "0012_alter_user_first_name_max_length"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='CustomUser',
+            name="CustomUser",
             fields=[
-                ('password', models.CharField(max_length=128, verbose_name='password')),
-                ('last_login', models.DateTimeField(blank=True, null=True, verbose_name='last login')),
-                ('is_superuser', models.BooleanField(default=False, help_text='Designates that this user has all permissions without explicitly assigning them.', verbose_name='superuser status')),
-                ('is_staff', models.BooleanField(default=False, help_text='Designates whether the user can log into this admin site.', verbose_name='staff status')),
-                ('is_active', models.BooleanField(default=True, help_text='Designates whether this user should be treated as active. Unselect this instead of deleting accounts.', verbose_name='active')),
-                ('date_joined', models.DateTimeField(default=django.utils.timezone.now, verbose_name='date joined')),
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='Unique identifier, generated automatically.', primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, help_text='When this record was created.', verbose_name='Created At')),
-                ('modified_at', models.DateTimeField(auto_now=True, help_text='When this record was last modified.', verbose_name='Modified At')),
-                ('is_deleted', models.BooleanField(default=False, help_text='Soft-delete flag — deleted records are excluded from the default manager.', verbose_name='Is Deleted')),
-                ('deleted_at', models.DateTimeField(blank=True, help_text='When this record was soft-deleted, if it has been.', null=True, verbose_name='Deleted At')),
-                ('restored_at', models.DateTimeField(blank=True, help_text='When this record was last restored from a soft delete, if ever.', null=True, verbose_name='Restored At')),
-                ('email', models.EmailField(help_text="The user's email address — used to log in.", max_length=254, unique=True, verbose_name='Email')),
-                ('first_name', models.CharField(blank=True, help_text="The user's first name. Optional.", max_length=50, null=True, verbose_name='First Name')),
-                ('last_name', models.CharField(blank=True, help_text="The user's last name. Optional.", max_length=50, null=True, verbose_name='Last Name')),
-                ('role', models.CharField(choices=[('admin', 'Admin'), ('manager', 'Manager'), ('supervisor', 'Supervisor')], help_text='Admin, Manager, or Supervisor — the only real dashboard roles.', max_length=20, verbose_name='Role')),
-                ('groups', models.ManyToManyField(blank=True, help_text='The groups this user belongs to. A user will get all permissions granted to each of their groups.', related_name='user_set', related_query_name='user', to='auth.group', verbose_name='groups')),
-                ('user_permissions', models.ManyToManyField(blank=True, help_text='Specific permissions for this user.', related_name='user_set', related_query_name='user', to='auth.permission', verbose_name='user permissions')),
+                ("password", models.CharField(max_length=128, verbose_name="password")),
+                (
+                    "last_login",
+                    models.DateTimeField(
+                        blank=True, null=True, verbose_name="last login"
+                    ),
+                ),
+                (
+                    "is_superuser",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Designates that this user has all permissions without explicitly assigning them.",
+                        verbose_name="superuser status",
+                    ),
+                ),
+                (
+                    "is_staff",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Designates whether the user can log into this admin site.",
+                        verbose_name="staff status",
+                    ),
+                ),
+                (
+                    "is_active",
+                    models.BooleanField(
+                        default=True,
+                        help_text="Designates whether this user should be treated as active. Unselect this instead of deleting accounts.",
+                        verbose_name="active",
+                    ),
+                ),
+                (
+                    "date_joined",
+                    models.DateTimeField(
+                        default=django.utils.timezone.now, verbose_name="date joined"
+                    ),
+                ),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        help_text="Unique identifier, generated automatically.",
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True,
+                        help_text="When this record was created.",
+                        verbose_name="Created At",
+                    ),
+                ),
+                (
+                    "modified_at",
+                    models.DateTimeField(
+                        auto_now=True,
+                        help_text="When this record was last modified.",
+                        verbose_name="Modified At",
+                    ),
+                ),
+                (
+                    "is_deleted",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Soft-delete flag — deleted records are excluded from the default manager.",
+                        verbose_name="Is Deleted",
+                    ),
+                ),
+                (
+                    "deleted_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was soft-deleted, if it has been.",
+                        null=True,
+                        verbose_name="Deleted At",
+                    ),
+                ),
+                (
+                    "restored_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was last restored from a soft delete, if ever.",
+                        null=True,
+                        verbose_name="Restored At",
+                    ),
+                ),
+                (
+                    "email",
+                    models.EmailField(
+                        help_text="The user's email address — used to log in.",
+                        max_length=254,
+                        unique=True,
+                        verbose_name="Email",
+                    ),
+                ),
+                (
+                    "first_name",
+                    models.CharField(
+                        blank=True,
+                        help_text="The user's first name. Optional.",
+                        max_length=50,
+                        null=True,
+                        verbose_name="First Name",
+                    ),
+                ),
+                (
+                    "last_name",
+                    models.CharField(
+                        blank=True,
+                        help_text="The user's last name. Optional.",
+                        max_length=50,
+                        null=True,
+                        verbose_name="Last Name",
+                    ),
+                ),
+                (
+                    "role",
+                    models.CharField(
+                        choices=[
+                            ("admin", "Admin"),
+                            ("manager", "Manager"),
+                            ("supervisor", "Supervisor"),
+                        ],
+                        help_text="Admin, Manager, or Supervisor — the only real dashboard roles.",
+                        max_length=20,
+                        verbose_name="Role",
+                    ),
+                ),
+                (
+                    "groups",
+                    models.ManyToManyField(
+                        blank=True,
+                        help_text="The groups this user belongs to. A user will get all permissions granted to each of their groups.",
+                        related_name="user_set",
+                        related_query_name="user",
+                        to="auth.group",
+                        verbose_name="groups",
+                    ),
+                ),
+                (
+                    "user_permissions",
+                    models.ManyToManyField(
+                        blank=True,
+                        help_text="Specific permissions for this user.",
+                        related_name="user_set",
+                        related_query_name="user",
+                        to="auth.permission",
+                        verbose_name="user permissions",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'User',
-                'verbose_name_plural': 'Users',
-                'ordering': ('-date_joined',),
+                "verbose_name": "User",
+                "verbose_name_plural": "Users",
+                "ordering": ("-date_joined",),
             },
             managers=[
-                ('objects', user.managers.CustomUserManager()),
+                ("objects", user.managers.CustomUserManager()),
             ],
         ),
         migrations.CreateModel(
-            name='Token',
+            name="Token",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, help_text='Unique identifier, generated automatically.', primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True, help_text='When this record was created.', verbose_name='Created At')),
-                ('modified_at', models.DateTimeField(auto_now=True, help_text='When this record was last modified.', verbose_name='Modified At')),
-                ('is_deleted', models.BooleanField(default=False, help_text='Soft-delete flag — deleted records are excluded from the default manager.', verbose_name='Is Deleted')),
-                ('deleted_at', models.DateTimeField(blank=True, help_text='When this record was soft-deleted, if it has been.', null=True, verbose_name='Deleted At')),
-                ('restored_at', models.DateTimeField(blank=True, help_text='When this record was last restored from a soft delete, if ever.', null=True, verbose_name='Restored At')),
-                ('token', models.TextField(help_text='The raw JWT access token string.', verbose_name='Token')),
-                ('user', models.ForeignKey(help_text='The user this access token was issued to.', on_delete=django.db.models.deletion.CASCADE, related_name='tokens', to=settings.AUTH_USER_MODEL, verbose_name='User')),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        help_text="Unique identifier, generated automatically.",
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(
+                        auto_now_add=True,
+                        help_text="When this record was created.",
+                        verbose_name="Created At",
+                    ),
+                ),
+                (
+                    "modified_at",
+                    models.DateTimeField(
+                        auto_now=True,
+                        help_text="When this record was last modified.",
+                        verbose_name="Modified At",
+                    ),
+                ),
+                (
+                    "is_deleted",
+                    models.BooleanField(
+                        default=False,
+                        help_text="Soft-delete flag — deleted records are excluded from the default manager.",
+                        verbose_name="Is Deleted",
+                    ),
+                ),
+                (
+                    "deleted_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was soft-deleted, if it has been.",
+                        null=True,
+                        verbose_name="Deleted At",
+                    ),
+                ),
+                (
+                    "restored_at",
+                    models.DateTimeField(
+                        blank=True,
+                        help_text="When this record was last restored from a soft delete, if ever.",
+                        null=True,
+                        verbose_name="Restored At",
+                    ),
+                ),
+                (
+                    "token",
+                    models.TextField(
+                        help_text="The raw JWT access token string.",
+                        verbose_name="Token",
+                    ),
+                ),
+                (
+                    "user",
+                    models.ForeignKey(
+                        help_text="The user this access token was issued to.",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="tokens",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="User",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Registered Token',
-                'verbose_name_plural': 'Registered Tokens',
-                'ordering': ('-created_at',),
+                "verbose_name": "Registered Token",
+                "verbose_name_plural": "Registered Tokens",
+                "ordering": ("-created_at",),
             },
         ),
         migrations.AddConstraint(
-            model_name='customuser',
-            constraint=models.UniqueConstraint(django.db.models.functions.text.Lower('email'), name='unique_user_email_ci', violation_error_message='A user with this email already exists (emails are not case-sensitive).'),
+            model_name="customuser",
+            constraint=models.UniqueConstraint(
+                django.db.models.functions.text.Lower("email"),
+                name="unique_user_email_ci",
+                violation_error_message="A user with this email already exists (emails are not case-sensitive).",
+            ),
         ),
     ]

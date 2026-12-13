@@ -1,88 +1,91 @@
 from drf_yasg import openapi
-from drf_yasg.utils import swagger_auto_schema
+from drf_yasg.utils import swagger_auto_schema, no_body
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-
-from base.base_views import CustomAPIView
+from base.utils import error_response, success_response, paginated_response
 from base.strings import (
-    CREATE_SUCCESS,
-    DELETE_SUCCESS,
+    INVALID_CREDENTIALS,
     LOGIN_SUCCESS,
     LOGOUT_SUCCESS,
-    RESTORE_SUCCESS,
+    CREATE_SUCCESS,
+    DELETE_SUCCESS,
     UPDATE_SUCCESS,
+    RESTORE_SUCCESS,
 )
-from base.utils import paginated_response, success_response
-from user.permissions import (
-    LoginPermissions,
-    UserViewPermissions,
-    UserWritePermissions,
-)
+
+from user.permissions import LoginPermissions, UserViewPermissions, UserWritePermissions
 from user.serializers import (
-    LoginResponseSerializer,
     LoginSerializer,
-    PaginatedUserListResponseSerializer,
-    UserBulkCountResponseSerializer,
-    UserBulkIdsSerializer,
     UserCreateSerializer,
-    UserListQuerySerializer,
     UserSerializer,
     UserUpdateSerializer,
+    UserListQuerySerializer,
+    PaginatedUserResponseSerializer,
 )
+from base.serializers import UUIDListSerializer, BulkCountResponseSerializer
+
+from base.views import ScopedAPIView, CustomAPIView
 from user.services import UserService
 
 
 class LoginView(CustomAPIView):
-    """Authenticate a user and return access/refresh JWT tokens."""
+    """Authenticate user and return access/refresh token."""
 
     permission_classes = LoginPermissions
-    authentication_classes = ()
 
     @swagger_auto_schema(
         request_body=LoginSerializer,
-        responses={200: LoginResponseSerializer},
+        responses={
+            200: openapi.Response("Access + refresh token, and the user's role")
+        },
     )
     def post(self, request):
+        """Return the response when user is successfully login."""
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        payload = UserService.login(**serializer.validated_data)
+        payload, error_msg = UserService.login(serializer.validated_data)
+        if error_msg:
+            return error_response(
+                message=INVALID_CREDENTIALS, code=status.HTTP_401_UNAUTHORIZED
+            )
         return success_response(
-            data=LoginResponseSerializer(payload).data,
+            data={
+                "access": payload["access"],
+                "refresh": payload["refresh"],
+                "user": UserSerializer(payload["user"]).data,
+            },
             message=LOGIN_SUCCESS,
         )
 
 
 class LogoutView(CustomAPIView):
-    """Revoke the caller's current JWT access token."""
+    """Handle the User logout functionality."""
 
     permission_classes = (IsAuthenticated,)
 
     @swagger_auto_schema(
-        request_body=openapi.Schema(type=openapi.TYPE_OBJECT, properties={}),
-        responses={200: "Logged out"},
+        request_body=no_body,
+        responses={200: LOGOUT_SUCCESS},
     )
     def post(self, request):
-        UserService.logout(request.user, request.headers.get("Authorization", ""))
+        """Return response on successfully user logout."""
+        UserService.logout(request.headers.get("Authorization", ""))
         return success_response(message=LOGOUT_SUCCESS)
 
 
-class UserListCreateView(CustomAPIView):
-    """List scoped users or create a new user account."""
+class UserListCreateView(ScopedAPIView):
+    """Handle the user create functionlity."""
 
-    def get_permissions(self):
-        perms = (
-            UserViewPermissions
-            if self.request.method == "GET"
-            else UserWritePermissions
-        )
-        return [p() for p in perms]
+    view_permissions = UserViewPermissions
+    write_permissions = UserWritePermissions
 
     @swagger_auto_schema(
         query_serializer=UserListQuerySerializer,
-        responses={200: PaginatedUserListResponseSerializer},
+        responses={200: PaginatedUserResponseSerializer},
     )
     def get(self, request):
+        """Returrn the lists of users."""
         query_serializer = UserListQuerySerializer(data=request.query_params)
         query_serializer.is_valid(raise_exception=True)
 
@@ -91,13 +94,21 @@ class UserListCreateView(CustomAPIView):
             search=query_serializer.validated_data.get("search"),
             role=query_serializer.validated_data.get("role"),
         )
-        return paginated_response(users, request, UserSerializer, view=self)
+        return paginated_response(
+            users,
+            request,
+            UserSerializer,
+            view=self,
+            message="User fetched successfully.",
+        )
 
     @swagger_auto_schema(
         request_body=UserCreateSerializer,
         responses={201: UserSerializer},
     )
     def post(self, request):
+        """Return success reponse when user account is created."""
+
         serializer = UserCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -109,88 +120,74 @@ class UserListCreateView(CustomAPIView):
         )
 
 
-class UserDetailView(CustomAPIView):
-    """Retrieve, partially update, or soft-delete a single user."""
+class UserDetailView(ScopedAPIView):
+    """Handle the user delete, patch and update operations."""
 
-    def get_permissions(self):
-        perms = (
-            UserViewPermissions
-            if self.request.method == "GET"
-            else UserWritePermissions
-        )
-        return [p() for p in perms]
+    view_permissions = UserViewPermissions
+    write_permissions = UserWritePermissions
 
-    @swagger_auto_schema(responses={200: UserSerializer})
+    @swagger_auto_schema(request_body=no_body, responses={200: UserSerializer})
     def get(self, request, pk):
+        """Return the user by pk"""
         user = UserService.get_user(request.user, pk)
         return success_response(data=UserSerializer(user).data)
 
     @swagger_auto_schema(
-        request_body=UserUpdateSerializer,
-        responses={200: UserSerializer},
+        request_body=UserUpdateSerializer, responses={200: UserSerializer}
     )
     def patch(self, request, pk):
+        """Update the user by pk."""
         serializer = UserUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         user = UserService.update_user(pk, serializer.validated_data)
-        return success_response(
-            data=UserSerializer(user).data,
-            message=UPDATE_SUCCESS,
-        )
 
-    @swagger_auto_schema(responses={200: "Deleted"})
+        return success_response(data=UserSerializer(user).data, message=UPDATE_SUCCESS)
+
+    @swagger_auto_schema(request_body=no_body, responses={200: DELETE_SUCCESS})
     def delete(self, request, pk):
+        """Soft delete the user by pk."""
         UserService.delete_user(pk)
         return success_response(message=DELETE_SUCCESS)
 
 
 class UserRestoreView(CustomAPIView):
-    """Restore a soft-deleted user account."""
+    """Used to restore user."""
 
     permission_classes = UserWritePermissions
 
-    @swagger_auto_schema(
-        request_body=openapi.Schema(type=openapi.TYPE_OBJECT, properties={}),
-        responses={200: UserSerializer},
-    )
+    @swagger_auto_schema(request_body=no_body, responses={200: UserSerializer})
     def post(self, request, pk):
         user = UserService.restore_user(pk)
-        return success_response(
-            data=UserSerializer(user).data,
-            message=RESTORE_SUCCESS,
-        )
+        return success_response(data=UserSerializer(user).data, message=RESTORE_SUCCESS)
 
 
 class UserBulkDeleteView(CustomAPIView):
-    """Soft-delete multiple users by ID."""
+    """Handle the bulk soft delete users by provided ids."""
 
     permission_classes = UserWritePermissions
 
     @swagger_auto_schema(
-        request_body=UserBulkIdsSerializer,
-        responses={200: UserBulkCountResponseSerializer},
+        request_body=UUIDListSerializer, responses={200: BulkCountResponseSerializer}
     )
     def post(self, request):
-        serializer = UserBulkIdsSerializer(data=request.data)
+        serializer = UUIDListSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        count = UserService.bulk_delete_users(serializer.validated_data["ids"])
+        count = UserService.bulk_delete(serializer.validated_data["ids"])
         return success_response(data={"count": count}, message=DELETE_SUCCESS)
 
 
 class UserBulkRestoreView(CustomAPIView):
-    """Restore multiple soft-deleted users by ID."""
+    """Handle the bulk restore users by provided ids."""
 
     permission_classes = UserWritePermissions
 
     @swagger_auto_schema(
-        request_body=UserBulkIdsSerializer,
-        responses={200: UserBulkCountResponseSerializer},
+        request_body=UUIDListSerializer, responses={200: BulkCountResponseSerializer}
     )
     def post(self, request):
-        serializer = UserBulkIdsSerializer(data=request.data)
+        serializer = UUIDListSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
-        count = UserService.bulk_restore_users(serializer.validated_data["ids"])
+        count = UserService.bulk_restore(serializer.validated_data["ids"])
         return success_response(data={"count": count}, message=RESTORE_SUCCESS)
