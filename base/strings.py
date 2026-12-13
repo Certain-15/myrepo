@@ -16,6 +16,7 @@ COMPANY_NOT_FOUND = "Company not found."
 STORE_NOT_FOUND = "Store not found."
 RACK_NOT_FOUND = "Rack not found."
 TASK_NOT_FOUND = "Task not found."
+SCAN_UPLOAD_NOT_FOUND = "Scan upload not found."
 
 AUTHENTICATION_FAILED = "Authentication failed. Please log in again."
 INVALID_CREDENTIALS = "Invalid email or password."

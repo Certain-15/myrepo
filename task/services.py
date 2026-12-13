@@ -12,6 +12,7 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce
+from rest_framework.exceptions import PermissionDenied
 from user.choices import RoleType
 from company.models import Rack, Store
 from user.models import CustomUser
@@ -185,6 +186,15 @@ class TaskService:
         task = get_record_or_404(Task.deleted_objects, pk, message=TASK_NOT_FOUND)
         task.restore()
         return TaskService.base_query().get(pk=task.pk)
+
+    @staticmethod
+    def get_assigned_task_or_403(user, task_id):
+        """Fetch an active Task or raise PermissionDenied if non-admin is unassigned."""
+        task = get_record_or_404(Task.objects, task_id, message=TASK_NOT_FOUND)
+        if not UserService.is_admin(user):
+            if not TaskAssignment.objects.filter(task=task, user=user).exists():
+                raise PermissionDenied("You are not assigned to this task.")
+        return task
 
     @staticmethod
     @transaction.atomic

@@ -222,6 +222,33 @@ class CompanyService:
         return UNDEFINED_RACK_NO if rack_no.upper() == UNDEFINED_RACK_NO else rack_no
 
     @staticmethod
+    def location_or_undefined(value):
+        """Return canonical rack_no, falling back to UNDEFINED_RACK_NO when blank."""
+        return CompanyService.canonical_rack_no(value) or UNDEFINED_RACK_NO
+
+    @staticmethod
+    def get_or_create_undefined_rack(store_id):
+        """Return the store's UNDEFINED rack, creating or restoring it if needed."""
+        racks = list(
+            Rack.global_objects.filter(
+                store_id=store_id, rack_no__iexact=UNDEFINED_RACK_NO
+            )
+        )
+        rack = next(
+            (r for r in racks if r.rack_no == UNDEFINED_RACK_NO),
+            racks[0] if racks else None,
+        )
+        if rack is None:
+            rack, _ = Rack.global_objects.get_or_create(
+                store_id=store_id,
+                rack_no=UNDEFINED_RACK_NO,
+                defaults={"area": "Undefined location (e.g. floor)"},
+            )
+        if rack.is_deleted:
+            rack.restore()
+        return rack
+
+    @staticmethod
     def deleted_rack_message(rack_no, rack_id):
         """Used to display the message for the deleted rack."""
         return DELETED_RACK_EXISTS.format(rack_no=rack_no, rack_id=rack_id)

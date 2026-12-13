@@ -40,6 +40,7 @@ urlpatterns = [
                 path("user/", include("user.urls")),
                 path("company/", include("company.urls")),
                 path("task/", include("task.urls")),
+                path("scanning/", include("scanning.urls")),
             ]
         ),
     ),
