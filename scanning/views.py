@@ -1,9 +1,8 @@
 from drf_yasg.utils import swagger_auto_schema
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, MultiPartParser
 
 from base.file_downloads import FILE_FORMAT_PARAMETER, file_download_response
-from base.utils import success_response
+from base.utils import paginated_rack_uploads, success_response
 from base.views import CustomAPIView
 from scanning.permissions import (
     RackViewPermissions,
@@ -23,52 +22,6 @@ from scanning.serializers import (
 from scanning.services import ScanningService
 
 
-class ScanDataPagination(PageNumberPagination):
-    page_size = 20
-    page_size_query_param = "page_size"
-    max_page_size = 500
-
-
-def _paginated_rack_uploads(request, view, task_id, duplicates_only=False):
-    task, racks_qs = ScanningService.get_task_and_upload_racks(
-        request.user, task_id, duplicates_only=duplicates_only
-    )
-    paginator = ScanDataPagination()
-    page_racks = paginator.paginate_queryset(racks_qs, request, view=view)
-    uploads_by_rack = ScanningService.get_uploads_for_racks(
-        task, [rack.id for rack in page_racks]
-    )
-
-    return {
-        "task": {
-            "id": str(task.id),
-            "name": task.name,
-            "store": {
-                "id": str(task.store.id),
-                "name": task.store.name,
-                "company": {
-                    "id": str(task.store.company.id),
-                    "name": task.store.company.name,
-                },
-            },
-        },
-        "count": paginator.page.paginator.count,
-        "next": paginator.get_next_link(),
-        "previous": paginator.get_previous_link(),
-        "racks": [
-            {
-                "rack_no": rack.rack_no,
-                "area": rack.area,
-                "is_undefined": rack.is_undefined,
-                "uploads": ScanUploadSummarySerializer(
-                    uploads_by_rack[rack.id], many=True
-                ).data,
-            }
-            for rack in page_racks
-        ],
-    }
-
-
 class ScanUploadView(CustomAPIView):
     """List scan uploads grouped by rack or upload a new scan file."""
 
@@ -83,8 +36,11 @@ class ScanUploadView(CustomAPIView):
         query = ScanDataQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
-        return success_response(
-            data=_paginated_rack_uploads(request, self, task_id)
+        task, racks_qs, uploads_qs = ScanningService.list_scan_data(
+            request.user, task_id
+        )
+        return paginated_rack_uploads(
+            task, racks_qs, uploads_qs, request, ScanUploadSummarySerializer, view=self
         )
 
     @swagger_auto_schema(
@@ -213,8 +169,9 @@ class ScanUploadDuplicatesView(CustomAPIView):
         query = ScanDataQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
-        return success_response(
-            data=_paginated_rack_uploads(
-                request, self, task_id, duplicates_only=True
-            )
+        task, racks_qs, uploads_qs = ScanningService.list_scan_data(
+            request.user, task_id, duplicates_only=True
+        )
+        return paginated_rack_uploads(
+            task, racks_qs, uploads_qs, request, ScanUploadSummarySerializer, view=self
         )

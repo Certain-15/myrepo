@@ -88,46 +88,30 @@ class ScanningService:
         return rows_by_rack_no
 
     @staticmethod
-    def _queue_barcode_validation(upload_ids):
-        try:
-            from scanning.tasks import validate_scan_uploads_task
-        except ImportError:
-            return
-        transaction.on_commit(lambda: validate_scan_uploads_task.delay(upload_ids))
-
-    @staticmethod
-    def get_task_and_upload_racks(request_user, task_id, duplicates_only=False):
+    def list_scan_data(request_user, task_id, duplicates_only=False):
         TaskService.get_assigned_task_or_403(request_user, task_id)
         task = Task.objects.select_related("store", "store__company").get(id=task_id)
 
-        uploads_qs = ScanUpload.objects.filter(task=task).exclude(
+        base_uploads = ScanUpload.objects.filter(task=task).exclude(
             validation_status=ScanUploadValidationStatus.pending.value[0]
         )
         if duplicates_only:
             rack_ids = (
-                uploads_qs.values("rack_id")
+                base_uploads.values("rack_id")
                 .annotate(upload_count=Count("id"))
                 .filter(upload_count__gt=1)
                 .values_list("rack_id", flat=True)
             )
         else:
-            rack_ids = uploads_qs.values_list("rack_id", flat=True).distinct()
+            rack_ids = base_uploads.values_list("rack_id", flat=True).distinct()
 
-        return task, Rack.objects.filter(id__in=rack_ids).order_by("rack_no")
-
-    @staticmethod
-    def get_uploads_for_racks(task, rack_ids):
-        uploads = (
-            ScanUpload.objects.filter(task=task, rack_id__in=rack_ids)
-            .exclude(validation_status=ScanUploadValidationStatus.pending.value[0])
-            .select_related("uploaded_by")
+        uploads_qs = (
+            base_uploads.select_related("uploaded_by")
             .annotate(total_records=Count("records"))
             .order_by("created_at")
         )
-        uploads_by_rack = defaultdict(list)
-        for upload in uploads:
-            uploads_by_rack[upload.rack_id].append(upload)
-        return uploads_by_rack
+        racks_qs = Rack.objects.filter(id__in=rack_ids).order_by("rack_no")
+        return task, racks_qs, uploads_qs
 
     @staticmethod
     def upload_scan_file(request_user, task_id, validated_data):
@@ -184,6 +168,7 @@ class ScanningService:
                         rack=racks_by_no[rack_no],
                         task=task,
                         uploaded_by=request_user,
+                        validation_status=ScanUploadValidationStatus.completed.value[0],
                         mode=(
                             ScanUploadMode.append.value[0]
                             if rack_no == UNDEFINED_RACK_NO
@@ -229,10 +214,6 @@ class ScanningService:
                         for rack_no, upload in uploads_by_rack_no.items()
                         for row in valid_rows_by_rack_no[rack_no]
                     ),
-                )
-
-                ScanningService._queue_barcode_validation(
-                    [str(u.id) for u in scan_uploads]
                 )
 
         dup_by_rack_id = defaultdict(list)

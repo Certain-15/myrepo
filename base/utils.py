@@ -2,6 +2,7 @@ import itertools
 import os
 import re
 import unicodedata
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from rest_framework.pagination import PageNumberPagination
 from rest_framework import status
@@ -95,6 +96,61 @@ def paginated_response(
         },
         message=message,
         http_status=http_status,
+    )
+
+
+class ScanDataPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 500
+
+
+def paginated_rack_uploads(
+    task,
+    racks_qs,
+    uploads_qs,
+    request,
+    serializer_class,
+    view=None,
+):
+    """Paginate `racks_qs` with ScanDataPagination and attach grouped uploads
+    inside the standard success_response envelope."""
+    paginator = ScanDataPagination()
+    page_racks = paginator.paginate_queryset(racks_qs, request, view=view)
+
+    uploads_by_rack = defaultdict(list)
+    for upload in uploads_qs.filter(rack_id__in=[rack.id for rack in page_racks]):
+        uploads_by_rack[upload.rack_id].append(upload)
+
+    return success_response(
+        data={
+            "task": {
+                "id": str(task.id),
+                "name": task.name,
+                "store": {
+                    "id": str(task.store.id),
+                    "name": task.store.name,
+                    "company": {
+                        "id": str(task.store.company.id),
+                        "name": task.store.company.name,
+                    },
+                },
+            },
+            "count": paginator.page.paginator.count,
+            "next": paginator.get_next_link(),
+            "previous": paginator.get_previous_link(),
+            "racks": [
+                {
+                    "rack_no": rack.rack_no,
+                    "area": rack.area,
+                    "is_undefined": rack.is_undefined,
+                    "uploads": serializer_class(
+                        uploads_by_rack[rack.id], many=True
+                    ).data,
+                }
+                for rack in page_racks
+            ],
+        }
     )
 
 
